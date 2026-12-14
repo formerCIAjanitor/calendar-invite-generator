@@ -102,7 +102,8 @@
   .cardhead { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-bottom: 4px; }
   .cardhead h2 { margin: 0; }
   .cardbtns { display: flex; gap: 8px; }
-  .durrow { display: flex; gap: 14px; align-items: flex-start; margin-top: 10px; }
+  .durrow { display: none; gap: 14px; align-items: flex-start; margin-top: 10px; }
+  .evcard.durshow .durrow { display: flex; } /* the slider is shown while the End box (or the slider) is in use */
   .durlabel { line-height: 20px; margin-top: 20px; }
   .durslider { --ext: 56px; --off: 46px; position: relative; flex: 1 1 200px; max-width: 540px; padding: 20px var(--ext) 26px 0; }
   .durext, .durdot { display: none; position: absolute; pointer-events: none; }
@@ -1259,12 +1260,17 @@
       update(card);
     }
     q(card, ".f-dur").addEventListener("input", function () { applyDuration(+q(card, ".f-dur").value); });
+
+    // The duration slider opens when the End box gets focus and stays open until a click or focus lands
+    // outside the End box and the slider (see the document listeners below).
+    q(card, ".f-end").addEventListener("focus", function () { card.classList.add("durshow"); });
     // Ticks (and their labels) are click targets for a quick choice.
     q(card, ".ticks").addEventListener("click", function (e) {
       var hit = e.target.closest ? e.target.closest(".tkhit") : null;
       if (!hit) return;
       if (q(card, ".f-dur").disabled) { q(card, ".f-start").focus(); return; }
       applyDuration(+hit.getAttribute("data-min"));
+      q(card, ".f-end").focus(); // keeps the slider open
     });
 
     // Selection for download
@@ -1276,6 +1282,16 @@
     // Delete (with undo) and zone dialog
     q(card, ".modzones").addEventListener("click", openZoneDialog);
   }
+
+  function closeDurSliders(target) {
+    cards().forEach(function (card) {
+      if (!card.classList.contains("durshow")) return;
+      var endBox = q(card, ".f-end").parentNode, row = q(card, ".durrow");
+      if (!(endBox.contains(target) || row.contains(target))) card.classList.remove("durshow");
+    });
+  }
+  document.addEventListener("pointerdown", function (e) { closeDurSliders(e.target); });
+  document.addEventListener("focusin", function (e) { closeDurSliders(e.target); });
 
   // Delete the event being viewed (with undo).
   $("delBtn").addEventListener("click", function () {
