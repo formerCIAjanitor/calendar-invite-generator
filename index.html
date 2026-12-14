@@ -103,7 +103,15 @@
   .cardhead h2 { margin: 0; }
   .cardbtns { display: flex; gap: 8px; }
   .durrow { display: none; gap: 14px; align-items: flex-start; margin-top: 10px; }
-  .evcard.durshow .durrow { display: flex; } /* the slider is shown while the End box (or the slider) is in use */
+  .evcard.durshow .durrow { display: flex; }
+  .alldaylbl { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-weight: 400; cursor: pointer; width: fit-content; }
+  .alldaylbl input { width: auto; margin: 0; }
+  .f-reminder-ad { display: none; }
+  /* All-day event: a plain date. No times, duration, time zone or other-zone rows; day-based reminders. */
+  .evcard.allday .c-tz, .evcard.allday .c-start, .evcard.allday .c-end, .evcard.allday .durrow, .evcard.allday .tznote,
+  .evcard.allday .zrows, .evcard.allday .modzones, .evcard.allday .f-reminder { display: none !important; }
+  .evcard.allday .f-reminder-ad { display: block; }
+  .evcard.allday .row { grid-template-columns: 13em; } /* the slider is shown while the End box (or the slider) is in use */
   .durlabel { line-height: 20px; margin-top: 20px; }
   .durslider { --ext: 56px; --off: 46px; position: relative; flex: 1 1 200px; max-width: 540px; padding: 20px var(--ext) 26px 0; }
   .durext, .durdot { display: none; position: absolute; pointer-events: none; }
@@ -652,7 +660,7 @@
       impOne: "Imported 1 event from {name}.", impMany: "Imported {n} events from {name}.",
       impNone: "No events found in this file.", impBig: "The file is too large (maximum 2 MB).",
       impUtc: "Times in UTC were converted to the time zone {tz}.",
-      impAllDay: "All-day events are not supported; skipped: {n}.",
+      impAdMulti: "All-day events that span several days were imported as their first day only: {n}.",
       impNoStart: "Events without a valid start time; skipped: {n}.",
       impRecur: "Recurrence rules are not supported; imported as single events: {n}.",
       impEnd: "End time not imported (the event ends on another day): {n}.",
@@ -666,7 +674,8 @@
       eTime: "Enter times in 24-hour format hh:mm (e.g. 10:35).",
       fLocation: "Location / meeting link", fLocationHint: "(Webex, Zoom, Teams, etc.)",
       fDesc: "Description", fDescHint: "(agenda, notes)",
-      fReminder: "Reminder",
+      fReminder: "Reminder", fAllDay: "All day",
+      rAd0: "On the day (9:00)", rAd1: "1 day before (9:00)", rAd7: "1 week before (9:00)",
       rNone: "None", r15: "15 minutes before", r30: "30 minutes before", r60: "1 hour before", r1440: "1 day before",
       dlEventsLegend: "Events to download", dlMissing: "Missing: {list}.", dlFix: "Fix",
       fileModeLegend: "Files",
@@ -722,7 +731,7 @@
       impOne: "{name} から1件のイベントを読み込みました。", impMany: "{name} から{n}件のイベントを読み込みました。",
       impNone: "このファイルにイベントが見つかりません。", impBig: "ファイルが大きすぎます(最大2 MB)。",
       impUtc: "UTC の時刻をタイムゾーン {tz} に変換しました。",
-      impAllDay: "終日イベントは未対応のためスキップしました: {n}件。",
+      impAdMulti: "複数日にわたる終日イベントは初日のみ読み込みました: {n}件。",
       impNoStart: "有効な開始時刻がないイベントをスキップしました: {n}件。",
       impRecur: "繰り返しルールは未対応のため、単発のイベントとして読み込みました: {n}件。",
       impEnd: "終了時刻は読み込みませんでした(別の日に終了するイベント): {n}件。",
@@ -736,7 +745,8 @@
       eTime: "時刻は24時間表記の hh:mm 形式で入力してください(例: 10:35)。",
       fLocation: "場所 / 会議リンク", fLocationHint: "(Webex、Zoom、Teams など)",
       fDesc: "説明", fDescHint: "(アジェンダ、メモ)",
-      fReminder: "リマインダー",
+      fReminder: "リマインダー", fAllDay: "終日",
+      rAd0: "当日(9:00)", rAd1: "1日前(9:00)", rAd7: "1週間前(9:00)",
       rNone: "なし", r15: "15分前", r30: "30分前", r60: "1時間前", r1440: "1日前",
       dlEventsLegend: "ダウンロードするイベント", dlMissing: "未入力: {list}。", dlFix: "修正する",
       fileModeLegend: "ファイル",
@@ -983,8 +993,18 @@
       end: q(card, ".f-end").value,
       location: q(card, ".f-location").value,
       description: q(card, ".f-description").value,
-      reminder: q(card, ".f-reminder").value
+      reminder: q(card, ".f-reminder").value,
+      allDay: q(card, ".f-allday").checked,
+      reminderAd: q(card, ".f-reminder-ad").value
     };
+  }
+  // All-day mode of a card: the class hides the time fields; the reminder label points at the visible select.
+  function syncAllDay(card) {
+    var on = q(card, ".f-allday").checked;
+    card.classList.toggle("allday", on);
+    var lab = card.querySelector('label[data-i18n="fReminder"]');
+    if (lab) lab.setAttribute("for", q(card, on ? ".f-reminder-ad" : ".f-reminder").id);
+    if (on) card.classList.remove("durshow");
   }
   function saveEvents() {
     try {
@@ -1004,6 +1024,10 @@
     q(card, ".f-description").value = s(ev.description, 10000);
     var r = s(ev.reminder, 5);
     if (["", "15", "30", "60", "1440"].indexOf(r) >= 0) q(card, ".f-reminder").value = r;
+    var ra = s(ev.reminderAd, 3);
+    if (["", "d0", "d1", "d7"].indexOf(ra) >= 0) q(card, ".f-reminder-ad").value = ra;
+    q(card, ".f-allday").checked = ev.allDay === true;
+    syncAllDay(card);
     return card;
   }
   function restoreEvents() {
@@ -1021,11 +1045,16 @@
   // Reads one card and computes its instants in the card's own time zone.
   function compute(card) {
     var tz = card.dataset.tz;
-    var r = { tz: tz, d: null, start: null, end: null, orderErr: false, gapErr: false };
+    var r = { tz: tz, d: null, start: null, end: null, orderErr: false, gapErr: false, allDay: q(card, ".f-allday").checked };
     var ds = q(card, ".f-date").value;
     r.d = parseDate(normDate(ds) || ds.trim());
     var ts = parseTime(q(card, ".f-start").value), te = parseTime(q(card, ".f-end").value);
     if (!r.d) return r;
+    if (r.allDay) { // a plain date: midnight UTC of that date, no time zone, no end
+      r.tz = "UTC";
+      r.start = new Date(Date.UTC(r.d[0], r.d[1] - 1, r.d[2]));
+      return r;
+    }
     if (ts) {
       r.start = zonedToUtc(r.d, ts, tz);
       if (!r.start) r.gapErr = true;
@@ -1059,7 +1088,7 @@
       '<input id="title' + n + '" class="f-title" type="text" data-i18n-ph="phTitle">' +
 
       '<div class="row">' +
-        '<div><label for="tz' + n + '" data-i18n="fTz"></label>' +
+        '<div class="c-tz"><label for="tz' + n + '" data-i18n="fTz"></label>' +
           '<input id="tz' + n + '" class="f-tz" type="text" list="tzlist" spellcheck="false" autocapitalize="off"></div>' +
         '<div><label for="date' + n + '" data-i18n="fDate"></label>' +
           '<div class="datewrap">' +
@@ -1068,14 +1097,14 @@
             '<button type="button" class="pick" data-i18n-title="pickDate" aria-label="Calendar">📅</button>' +
             '<input class="native f-datepicker" type="date" tabindex="-1" aria-hidden="true">' +
           '</div></div>' +
-        '<div><label for="start' + n + '" data-i18n="fStart"></label>' +
+        '<div class="c-start"><label for="start' + n + '" data-i18n="fStart"></label>' +
           '<div class="timewrap">' +
             '<input id="start' + n + '" class="time f-start" type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" ' +
               'role="combobox" aria-autocomplete="none" aria-expanded="false" aria-controls="startList' + n + '">' +
             '<button type="button" class="tbtn" tabindex="-1" data-i18n-title="pickTime" aria-label="Times">▾</button>' +
             '<ul id="startList' + n + '" class="tlist" role="listbox" hidden></ul>' +
           '</div></div>' +
-        '<div><label for="end' + n + '" data-i18n="fEnd"></label>' +
+        '<div class="c-end"><label for="end' + n + '" data-i18n="fEnd"></label>' +
           '<div class="timewrap">' +
             '<input id="end' + n + '" class="time f-end" type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" ' +
               'role="combobox" aria-autocomplete="none" aria-expanded="false" aria-controls="endList' + n + '">' +
@@ -1083,6 +1112,7 @@
             '<ul id="endList' + n + '" class="tlist" role="listbox" hidden></ul>' +
           '</div></div>' +
       '</div>' +
+      '<label class="alldaylbl"><input type="checkbox" class="f-allday"> <span data-i18n="fAllDay"></span></label>' +
       '<div class="durrow"><span class="hint durlabel" data-i18n="fDuration"></span>' +
         '<div class="durslider">' +
           '<span class="durval" aria-hidden="true"></span>' +
@@ -1109,6 +1139,12 @@
         '<option value="30" data-i18n="r30"></option>' +
         '<option value="60" data-i18n="r60"></option>' +
         '<option value="1440" data-i18n="r1440"></option>' +
+      '</select>' +
+      '<select id="reminderad' + n + '" class="f-reminder-ad">' +
+        '<option value="" data-i18n="rNone"></option>' +
+        '<option value="d0" data-i18n="rAd0"></option>' +
+        '<option value="d1" data-i18n="rAd1"></option>' +
+        '<option value="d7" data-i18n="rAd7"></option>' +
       '</select>' +
 
       '<div class="msg cardmsg" role="alert"></div>';
@@ -1238,6 +1274,8 @@
     q(card, ".f-location").addEventListener("input", textChanged);
     q(card, ".f-description").addEventListener("input", textChanged);
     q(card, ".f-reminder").addEventListener("change", textChanged);
+    q(card, ".f-reminder-ad").addEventListener("change", textChanged);
+    q(card, ".f-allday").addEventListener("change", function () { syncAllDay(card); update(card); saveEvents(); });
 
     // Time zone
     var tzEl = q(card, ".f-tz");
@@ -1436,6 +1474,8 @@
       : String(Date.now()) + "-" + Math.random().toString(16).slice(2);
     return r + "@ics-generator";
   }
+  // All-day reminders are relative to 00:00 of the day: 9:00 on the day, 1 day before, 1 week before.
+  var AD_TRIGGERS = { d0: "PT9H", d1: "-PT15H", d7: "-P6DT15H" };
   // One VCALENDAR containing one VEVENT per event.
   function buildIcs(evs) {
     var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ICS Generator//EN", "CALSCALE:GREGORIAN"];
@@ -1443,21 +1483,26 @@
     evs.forEach(function (ev) {
       lines.push("BEGIN:VEVENT",
         "UID:" + uid(),
-        "DTSTAMP:" + stamp,
-        "DTSTART:" + toIcsUtc(ev.start));
-      // No end time set: DTEND equals DTSTART (zero duration). DTEND is optional in RFC 5545,
-      // but Outlook rejects files without it, so it is written explicitly.
-      lines.push("DTEND:" + toIcsUtc(ev.end || ev.start));
+        "DTSTAMP:" + stamp);
+      if (ev.allDay) { // DATE values; DTEND is the day after (exclusive)
+        var ymd = function (d) { return d.toISOString().slice(0, 10).replace(/-/g, ""); };
+        lines.push("DTSTART;VALUE=DATE:" + ymd(ev.start), "DTEND;VALUE=DATE:" + ymd(new Date(ev.start.getTime() + 86400000)));
+      } else {
+        lines.push("DTSTART:" + toIcsUtc(ev.start));
+        // No end time set: DTEND equals DTSTART (zero duration). DTEND is optional in RFC 5545,
+        // but Outlook rejects files without it, so it is written explicitly.
+        lines.push("DTEND:" + toIcsUtc(ev.end || ev.start));
+      }
       lines.push("SUMMARY:" + escapeText(ev.title));
       if (ev.location) {
         lines.push("LOCATION:" + escapeText(ev.location));
         if (/^https?:\/\/\S+$/i.test(ev.location)) lines.push("URL:" + ev.location); // no spaces: a valid URI
       }
       if (ev.description) lines.push("DESCRIPTION:" + escapeText(ev.description));
-      lines.push("STATUS:CONFIRMED", "TRANSP:OPAQUE");
-      if (ev.reminder) {
-        lines.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + escapeText(ev.title),
-          "TRIGGER:-PT" + ev.reminder + "M", "END:VALARM");
+      lines.push("STATUS:CONFIRMED", ev.allDay ? "TRANSP:TRANSPARENT" : "TRANSP:OPAQUE"); // all-day: shown as free
+      var trigger = ev.allDay ? AD_TRIGGERS[ev.reminder] : ev.reminder ? "-PT" + ev.reminder + "M" : "";
+      if (trigger) {
+        lines.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + escapeText(ev.title), "TRIGGER:" + trigger, "END:VALARM");
       }
       lines.push("END:VEVENT");
     });
@@ -1580,7 +1625,7 @@
     var miss = [];
     if (!q(card, ".f-title").value.trim()) miss.push(t("fTitle"));
     if (!q(card, ".f-date").value.trim()) miss.push(t("fDate"));
-    if (!q(card, ".f-start").value.trim()) miss.push(t("fStart"));
+    if (!q(card, ".f-allday").checked && !q(card, ".f-start").value.trim()) miss.push(t("fStart"));
     if (miss.length) return t("dlMissing", { list: miss.join(lang === "ja" ? "、" : ", ") });
     if (card._msg && card._msg.kind === "error") return t(card._msg.key, card._msg.args);
     return "";
@@ -1588,7 +1633,9 @@
   function goToEvent(card) {
     showTab("events");
     setActive(card);
-    var f = [".f-title", ".f-date", ".f-start"].filter(function (c) { return !q(card, c).value.trim(); })[0] || ".f-title";
+    var f = [".f-title", ".f-date", ".f-start"].filter(function (c) {
+      return !(c === ".f-start" && q(card, ".f-allday").checked) && !q(card, c).value.trim();
+    })[0] || ".f-title";
     q(card, f).focus();
   }
   // Notices on the Download tab for the selected events that cannot be generated yet.
@@ -1652,7 +1699,8 @@
       var ttl = row.querySelector(".dltitle");
       ttl.textContent = title || t("eventN", { n: i + 1 });
       ttl.classList.toggle("empty", !title);
-      row.querySelector(".dlsub").textContent = parseDate(d) ? d + (parseTime(st) ? " " + st : "") : "";
+      var ad = q(card, ".f-allday").checked;
+      row.querySelector(".dlsub").textContent = parseDate(d) ? d + (ad ? " " + t("fAllDay") : parseTime(st) ? " " + st : "") : "";
       row.classList.toggle("off", !on);
       row.classList.toggle("err", on && !!cardIssue(card));
     });
@@ -1717,7 +1765,7 @@
     if (!m) return null;
     var date = m[1] + "/" + m[2] + "/" + m[3];
     if (!parseDate(date)) return null;
-    if (m[4] === undefined) return { allDay: true };
+    if (m[4] === undefined) return { allDay: true, date: date };
     if (+m[4] > 23 || +m[5] > 59) return null;
     return {
       date: date, time: m[4] + ":" + m[5], utc: !!m[6], tzid: p.params.TZID || null,
@@ -1766,14 +1814,36 @@
       if (cur.props[p.name] === undefined) cur.props[p.name] = p;
     });
 
-    var stats = { allDay: 0, noStart: 0, recur: 0, endDropped: 0, remDropped: 0, badTz: [], utc: false };
+    var stats = { adMulti: 0, noStart: 0, recur: 0, endDropped: 0, remDropped: 0, badTz: [], utc: false };
     var events = [];
     function oneLine(s) { return s.replace(/\s*\n\s*/g, " ").trim(); }
     raw.forEach(function (e) {
       var P = e.props;
       var s = P.DTSTART ? icsMoment(P.DTSTART) : null;
       if (!s) { stats.noStart++; return; }
-      if (s.allDay) { stats.allDay++; return; }
+      if (s.allDay) {
+        var en0 = P.DTEND ? icsMoment(P.DTEND) : null;
+        if (en0 && en0.allDay) { // DTEND is the day after the last day
+          var a = parseDate(s.date), b = parseDate(en0.date);
+          if (Date.UTC(b[0], b[1] - 1, b[2]) - Date.UTC(a[0], a[1] - 1, a[2]) > 86400000) stats.adMulti++;
+        }
+        var radm = "";
+        if (e.trigger) {
+          var dt = icsDuration(e.trigger.value), rel = (e.trigger.params.RELATED || "START").toUpperCase();
+          var key = dt && rel === "START" ? (dt.sign > 0 && dt.min === 540 ? "d0" : dt.sign < 0 && dt.min === 900 ? "d1" : dt.sign < 0 && dt.min === 9540 ? "d7" : "") : "";
+          if (key) radm = key; else stats.remDropped++;
+        }
+        if (P.RRULE) stats.recur++;
+        events.push({
+          allDay: true, tz: defaultTz,
+          title: P.SUMMARY ? oneLine(icsUnescape(P.SUMMARY.value)) : "",
+          date: s.date, start: "", end: "",
+          location: P.LOCATION ? oneLine(icsUnescape(P.LOCATION.value)) : "",
+          description: P.DESCRIPTION ? icsUnescape(P.DESCRIPTION.value) : "",
+          reminder: "", reminderAd: radm
+        });
+        return;
+      }
       var tz = defaultTz;
       if (s.tzid) {
         var rz = resolveIcsTz(s.tzid);
@@ -1833,7 +1903,7 @@
     } else {
       lines.push({ key: "impNone" });
     }
-    if (st.allDay) lines.push({ key: "impAllDay", args: { n: st.allDay } });
+    if (st.adMulti) lines.push({ key: "impAdMulti", args: { n: st.adMulti } });
     if (st.noStart) lines.push({ key: "impNoStart", args: { n: st.noStart } });
     if (st.recur) lines.push({ key: "impRecur", args: { n: st.recur } });
     if (st.endDropped) lines.push({ key: "impEnd", args: { n: st.endDropped } });
@@ -1915,6 +1985,7 @@
     var c = compute(card);
     q(card, ".wd").textContent = wdLabel(q(card, ".f-date").value);
     syncDuration(card);
+    if (c.allDay) return; // no time zone rows for a plain date
     var wrap = q(card, ".zrows");
     var tzs = settings.zones.filter(function (z) { return z !== c.tz; });
     var key = tzs.join("|");
@@ -2054,6 +2125,7 @@
   }
   // ctx: {tz, start, end (Date or null), title, location, count}
   function tokenValue(k, f, ctx) {
+    if (ctx.allDay && /^(start|end|dur|tz|times|endtimes)$/.test(k)) return ""; // an all-day event has no times
     switch (k) {
       case "title": return ctx.title;
       case "location": return ctx.location;
@@ -2069,12 +2141,14 @@
     return "";
   }
   function fillTpl(tpl, ctx) {
-    return tpl.replace(tokRe(), function (m, k, f) {
+    var out = tpl.replace(tokRe(), function (m, k, f) {
       var n = normTok(k, f);
       if (!n) return m;
       var p = PILL_BY[n];
       return tokenValue(p.k, p.f, ctx);
     });
+    // All-day: drop the "at" that was left without a time ("... on Monday 04 November at .")
+    return ctx.allDay ? out.replace(/\s+at\s*(?=[.,;:!?]|$)/g, "") : out;
   }
 
   // Selected events that have a valid start. The generated text covers these.
@@ -2088,7 +2162,7 @@
   }
   function ctxOf(it, count) {
     return {
-      tz: it.c.tz, start: it.c.start, end: it.c.end, count: count,
+      tz: it.c.tz, start: it.c.start, end: it.c.end, count: count, allDay: it.c.allDay,
       title: q(it.card, ".f-title").value.trim() || (lang === "ja" ? "会議" : "Meeting"),
       location: q(it.card, ".f-location").value.trim()
     };
@@ -2547,7 +2621,7 @@
   // Neutral notice (not an error): the start time is valid but no end time is set.
   function infoFor(card) {
     var c = compute(card);
-    return c.start && !q(card, ".f-end").value.trim() ? { key: "iNoEnd", kind: "info" } : null;
+    return c.start && !c.allDay && !q(card, ".f-end").value.trim() ? { key: "iNoEnd", kind: "info" } : null;
   }
 
   // Live message of a card: order or daylight-saving error, else the "no end time" notice.
@@ -2787,6 +2861,9 @@
       var pe = normTime(q(prev, ".f-end").value);
       if (pe && parseTime(pe)) q(card, ".f-start").value = pe;
       q(card, ".f-reminder").value = q(prev, ".f-reminder").value;
+      q(card, ".f-reminder-ad").value = q(prev, ".f-reminder-ad").value;
+      q(card, ".f-allday").checked = q(prev, ".f-allday").checked;
+      syncAllDay(card);
     }
     return card;
   }
@@ -3036,8 +3113,18 @@
     var dateEl = q(card, ".f-date"), sEl = q(card, ".f-start"), eEl = q(card, ".f-end");
     var dateStr = normDate(dateEl.value) || dateEl.value.trim();
     dateEl.value = dateStr;
-    if (!title || !dateStr || !sEl.value) return "eRequired";
+    var allDay = q(card, ".f-allday").checked;
+    if (!title || !dateStr || (!allDay && !sEl.value)) return "eRequired";
     if (!parseDate(dateStr)) return "eDate";
+    if (allDay) {
+      evs.push({
+        allDay: true, title: title, dateStr: dateStr, start: compute(card).start, end: null,
+        location: q(card, ".f-location").value.trim(),
+        description: q(card, ".f-description").value.trim(),
+        reminder: q(card, ".f-reminder-ad").value
+      });
+      return null;
+    }
     sEl.value = normTime(sEl.value) || sEl.value.trim();
     var hasEnd = !!eEl.value.trim();
     if (hasEnd) eEl.value = normTime(eEl.value) || eEl.value.trim(); else eEl.value = "";
