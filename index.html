@@ -163,11 +163,18 @@
     background: var(--card); border: 1px solid var(--border); border-radius: 6px;
   }
   textarea { min-height: 90px; resize: vertical; }
-  .row { display: grid; grid-template-columns: 1.5fr 1.2fr 1fr 1fr; gap: 12px; align-items: end; }
-  @media (max-width: 640px) { .row { grid-template-columns: 1fr 1fr; } }
+  .row { display: grid; grid-template-columns: minmax(6em, 1fr) 13em 7.5em 7.5em; gap: 12px; align-items: end; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 420px) { .row { grid-template-columns: 1fr; } }
   .datewrap { position: relative; }
   .datewrap input.date { padding-right: 42px; }
+  .datewrap .wd {
+    position: absolute; right: 42px; top: 0; bottom: 0; display: flex; align-items: center;
+    color: var(--muted); font-size: 0.9em; pointer-events: none;
+  }
+  .datewrap .wd:empty { display: none; }
+  .datewrap input.z-date { padding-right: 52px; }
+  .zrow .datewrap .wd { right: 10px; }
   .datewrap .pick {
     position: absolute; right: 2px; top: 2px; bottom: 2px; width: 38px; padding: 0;
     border: 0; background: transparent; color: var(--accent); font-size: 1.1rem; line-height: 1;
@@ -358,15 +365,15 @@
   .pill .pk-x:hover { background: var(--accent); color: var(--accent-text); }
   .pill[hidden] { display: none; }
   .pill.pal { padding: 1px 10px; background: var(--card); cursor: pointer; }
-  #palMore { margin-top: 2px; align-self: flex-start; }
-  .pill.pal.alt { border-style: dashed; }
   .pill.pal:hover { background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
   .pill.pal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .palette { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
-  .pgroup { display: flex; flex-wrap: wrap; gap: 4px 4px; align-items: flex-start; }
-  .pgl { flex: 0 0 7.5em; padding-top: 2px; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+  .pgroup { display: flex; flex-direction: column; gap: 4px; }
+  .pgc { font-size: 0.9rem; font-weight: 700; }
+  .pgsub { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-start; padding-left: 12px; }
+  .pgl { flex: 0 0 8em; padding-top: 2px; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
   .pgp { display: flex; flex: 1 1 0; flex-wrap: wrap; gap: 4px; min-width: 0; }
-  @media (max-width: 520px) { .pgl { flex-basis: 100%; padding-top: 0; } .pgp { flex-basis: 100%; } }
+  @media (max-width: 520px) { .pgl { flex-basis: 100%; padding-top: 0; } .pgp { flex-basis: 100%; } .pgsub { padding-left: 0; } }
   #dropCaret { position: fixed; z-index: 30; width: 2px; background: var(--accent); pointer-events: none; }
   #dropCaret[hidden] { display: none; }
   textarea[readonly], input[readonly] { background: var(--bg); }
@@ -425,9 +432,6 @@
     </fieldset>
     <p class="summary" id="dlSummary" aria-live="polite"></p>
     <div id="dlIssues" role="status"></div>
-    <div class="actions">
-      <button type="button" id="genBtn"></button>
-    </div>
     <div id="fileList" aria-live="polite"></div>
   </section>
 
@@ -567,7 +571,6 @@
   // Pill formats. k: token key. f: format. o: output language. m: UI languages that list it directly (the others
   // are behind "More formats"). g: palette group. pat: pattern shown in the tooltip. nm: the pill shows its name
   // instead of an example. sp: the pattern is shown on the pill (numeric dates are ambiguous).
-  var PILL_GROUPS = ["pgEvent", "pgDate", "pgTime", "pgZones"];
   var PILL_NAME = { title: "pTitle", location: "pLocation", count: "pCount", date: "pDate", start: "pStart", end: "pEnd",
                     dur: "pDur", tz: "pTz", times: "pTimes", endtimes: "pEndtimes" };
   var PILL_DEFAULT = { date: "dow_en", start: "24h", end: "24h", dur: "hm_en", tz: "name_en", times: "en", endtimes: "en" };
@@ -599,10 +602,10 @@
     { g: 2, k: "tz", f: "name_ja", o: "ja", m: "ja" },
     { g: 2, k: "tz", f: "id", o: "any", m: "en ja", pat: "Area/City" },
     { g: 2, k: "tz", f: "utc", o: "any", m: "en ja", pat: "UTC±h" },
-    { g: 3, k: "times", f: "en", o: "en", m: "en", nm: 1 },
-    { g: 3, k: "times", f: "ja", o: "ja", m: "ja", nm: 1 },
-    { g: 3, k: "endtimes", f: "en", o: "en", m: "en", nm: 1 },
-    { g: 3, k: "endtimes", f: "ja", o: "ja", m: "ja", nm: 1 }
+    { g: 3, k: "times", f: "en", o: "en", m: "en" },
+    { g: 3, k: "times", f: "ja", o: "ja", m: "ja" },
+    { g: 3, k: "endtimes", f: "en", o: "en", m: "en" },
+    { g: 3, k: "endtimes", f: "ja", o: "ja", m: "ja" }
   ];
   var PILL_BY = {};
   PILL_FMTS.forEach(function (p) { PILL_BY[p.k + ":" + p.f] = p; });
@@ -667,7 +670,6 @@
       dlEventsLegend: "Events to download", dlMissing: "Missing: {list}.", dlFix: "Fix",
       fileModeLegend: "Files",
       modeCombined: "One file with the selected events", modeSeparate: "One file per selected event",
-      genNone: "Generate .ics", genSingle: "Generate .ics file", genOne: "Generate 1 .ics file", genMany: "Generate {n} .ics files",
       sumNone: "No event selected.",
       sumOne: "Selected events: {sel} of {total} → 1 file: {names}",
       sumMany: "Selected events: {sel} of {total} → {n} files: {names}",
@@ -681,10 +683,10 @@
       tplSubject: "Subject", tplIntro: "Introduction (once)", tplLine: "Line per event", tplClosing: "Closing (once)",
       tplInsert: "Click a pill to insert it at the cursor, or drag it into a box. Drag a pill out of a box to remove it.",
       tplHelp: "Pills marked “1st” use the first selected event. The text a pill produces keeps the language of its format, whatever the interface language.",
-      pgEvent: "Event", pgDate: "Date", pgTime: "Time", pgZones: "All zones",
+      pgEvent: "Event", pgDate: "Date", pgTime: "Time", psEn: "English", psJa: "Japanese", psNum: "Numeric",
       pTitle: "Title", pLocation: "Location", pCount: "Event count", pDate: "Date", pStart: "Start", pEnd: "End",
-      pDur: "Duration", pTz: "Zone", pTimes: "Start in all zones", pEndtimes: "End in all zones",
-      pFirst: "1st", pFirstTip: "Uses the first selected event", pMore: "More formats", pFewer: "Fewer formats",
+      pDur: "Duration", pTz: "Time zone", pTimes: "Start in all zones", pEndtimes: "End in all zones",
+      pFirst: "1st", pFirstTip: "Uses the first selected event",
       tplReset: "Reset template",
       genSubject: "Subject", genBody: "Message",
       phGenerated: "Enter the date and start time of an event to generate the text.",
@@ -738,7 +740,6 @@
       dlEventsLegend: "ダウンロードするイベント", dlMissing: "未入力: {list}。", dlFix: "修正する",
       fileModeLegend: "ファイル",
       modeCombined: "選択したイベントを1つのファイルにまとめる", modeSeparate: "選択したイベントごとに1ファイル",
-      genNone: ".ics を生成", genSingle: ".ics ファイルを生成", genOne: ".ics ファイルを1個生成", genMany: ".ics ファイルを{n}個生成",
       sumNone: "イベントが選択されていません。",
       sumOne: "選択中のイベント: {sel} / {total} → ファイル1個: {names}",
       sumMany: "選択中のイベント: {sel} / {total} → ファイル{n}個: {names}",
@@ -752,10 +753,10 @@
       tplSubject: "件名", tplIntro: "冒頭(1回のみ)", tplLine: "イベントごとの行", tplClosing: "結び(1回のみ)",
       tplInsert: "タグをクリックするとカーソル位置に挿入されます。ドラッグして枠の中に入れることもできます。枠の外へドラッグすると削除されます。",
       tplHelp: "「1件目」と表示されたタグは、選択されたイベントのうち最初のイベントの値を使います。タグが出力する文章の言語は、画面の言語に関わらずタグの形式で決まります。",
-      pgEvent: "イベント", pgDate: "日付", pgTime: "時刻", pgZones: "全タイムゾーン",
+      pgEvent: "イベント", pgDate: "日付", pgTime: "時刻", psEn: "英語", psJa: "日本語", psNum: "数字",
       pTitle: "タイトル", pLocation: "場所", pCount: "イベント数", pDate: "日付", pStart: "開始", pEnd: "終了",
       pDur: "所要時間", pTz: "タイムゾーン", pTimes: "全ゾーンの開始時刻", pEndtimes: "全ゾーンの終了時刻",
-      pFirst: "1件目", pFirstTip: "最初に選択されたイベントの値を使用", pMore: "その他の形式", pFewer: "表示を減らす",
+      pFirst: "1件目", pFirstTip: "最初に選択されたイベントの値を使用",
       tplReset: "テンプレートを初期化",
       genSubject: "件名", genBody: "本文",
       phGenerated: "イベントの日付と開始時刻を入力すると文面が生成されます。",
@@ -1062,6 +1063,7 @@
         '<div><label for="date' + n + '" data-i18n="fDate"></label>' +
           '<div class="datewrap">' +
             '<input id="date' + n + '" class="date f-date" type="text" inputmode="numeric" maxlength="10" placeholder="yyyy/mm/dd">' +
+            '<span class="wd" aria-hidden="true"></span>' +
             '<button type="button" class="pick" data-i18n-title="pickDate" aria-label="Calendar">📅</button>' +
             '<input class="native f-datepicker" type="date" tabindex="-1" aria-hidden="true">' +
           '</div></div>' +
@@ -1501,7 +1503,7 @@
 
   /* ---------- files to download ---------- */
 
-  var generated = null; // {sig, files:[{name, content, titles}]} from the last "Generate"
+  var generated = null; // {sig, files:[{name, content, titles}]} built for the Download tab
   function selectedCards() {
     return cards().filter(function (c) { return q(c, ".f-sel").checked; });
   }
@@ -1653,14 +1655,14 @@
     Array.prototype.forEach.call(document.querySelectorAll('input[name="fileMode"]'), function (r) {
       r.checked = r.value === settings.fileMode;
     });
-    var btn = $("genBtn");
-    var blocked = renderDlIssues(); // required fields missing: say so here, before the button is used
-    btn.disabled = !sel.length || blocked > 0;
-    btn.textContent = single ? t("genSingle") : !sel.length ? t("genNone") : names.length === 1 ? t("genOne") : t("genMany", { n: names.length });
+    // The files are built automatically while the Download tab is open and every selected event is valid.
+    if (generated && generated.sig !== genSig()) generated = null; // data changed after generating
+    if (!generated && sel.length && !panelEl("download").hidden) generated = buildGenerated(sel);
+    var blocked = renderDlIssues(); // required fields missing or wrong: say so here
+    if (blocked) generated = null;
     var shown = names.length > 3 ? names.slice(0, 3).join(", ") + ", …" : names.join(", ");
     $("dlSummary").textContent = !sel.length ? t("sumNone")
       : t(names.length === 1 ? "sumOne" : "sumMany", { sel: sel.length, total: all.length, n: names.length, names: shown });
-    if (generated && generated.sig !== genSig()) generated = null; // data changed after generating
     renderDlList();
     renderFileList();
   }
@@ -1885,8 +1887,17 @@
     });
   }
 
+  // "(Mon)" / "(月)" for a date written as yyyy/mm/dd; "" if it is not a valid date.
+  function wdLabel(str) {
+    var d = parseDate(normDate(str) || String(str).trim());
+    if (!d) return "";
+    var w = new Date(Date.UTC(d[0], d[1] - 1, d[2])).getUTCDay();
+    return "(" + (lang === "ja" ? WD_JA.charAt(w) : WD_EN[w].slice(0, 3)) + ")";
+  }
+
   function renderVerification(card) {
     var c = compute(card);
+    q(card, ".wd").textContent = wdLabel(q(card, ".f-date").value);
     syncDuration(card);
     var wrap = q(card, ".zrows");
     var tzs = settings.zones.filter(function (z) { return z !== c.tz; });
@@ -1905,7 +1916,14 @@
           inp.readOnly = true;
           inp.className = "z-" + f;
           if (f === "tz") inp.value = tz;
-          box.appendChild(inp);
+          if (f === "date") {
+            var dw = document.createElement("div"), wd = document.createElement("span");
+            dw.className = "datewrap";
+            wd.className = "wd";
+            wd.setAttribute("aria-hidden", "true");
+            dw.appendChild(inp); dw.appendChild(wd);
+            box.appendChild(dw);
+          } else box.appendChild(inp);
           row.appendChild(box);
         });
         wrap.appendChild(row);
@@ -1917,9 +1935,11 @@
       var e = c.start && c.end ? zoneParts(c.end, tz, lang) : null;
       var ds = q(row, ".z-date"), st = q(row, ".z-start"), en = q(row, ".z-end");
       ds.value = s ? s.date : "";
+      q(row, ".wd").textContent = s ? wdLabel(s.date) : "";
       st.value = s ? s.time : "";
       // An end on another date than the start (in this zone) is shown with its date.
       en.value = e ? (e.date !== s.date ? e.date + " " : "") + e.time : "";
+      en.title = en.value;
       q(row, ".z-tz").setAttribute("aria-label", t("fTz") + ": " + tz);
       ds.setAttribute("aria-label", t("fDate") + " (" + tz + ")");
       st.setAttribute("aria-label", t("fStart") + " (" + tz + ")");
@@ -1934,7 +1954,6 @@
   // A template is text with tokens: {title}, {location}, {count} and {key:format} for the others (PILL_FMTS).
   // The editors show every valid token as a pill. Invalid tokens stay plain text.
   var TPL_FIELDS = { tplSubject: "subjectTpl", tplIntro: "introTpl", tplLine: "lineTpl", tplClosing: "closingTpl" };
-  var NAMED = { start: 1, end: 1, dur: 1, tz: 1 }; // pills whose label starts with the name ("Start 10:00")
   function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
   // Canonical "key:format" for a token, or null if it is not valid. A missing format gets the default one.
@@ -2090,7 +2109,6 @@
 
   var composing = false; // IME composition in progress: the editors are not touched
   var lastEd = null, lastRange = null; // last editor with the caret, and its range (for the palette)
-  var showMoreFmts = false;
   var dragKey = null, dragPill = null; // pill being dragged (dragPill: the pill inside an editor, null for the palette)
 
   function elOf(n) { return n && n.nodeType === 3 ? n.parentNode : n; }
@@ -2105,7 +2123,7 @@
 
   function makePill(key, o) {
     var p = PILL_BY[key], s = document.createElement("span");
-    s.className = "pill" + (o.pal ? " pal" + (o.alt ? " alt" : "") : "");
+    s.className = "pill" + (o.pal ? " pal" : "");
     s.setAttribute("data-tok", key);
     s.draggable = true;
     if (o.pal) { s.setAttribute("role", "button"); s.tabIndex = 0; } else { s.contentEditable = "false"; }
@@ -2135,11 +2153,8 @@
   function setPillLabel(pill, ctx) {
     var p = PILL_BY[pill.getAttribute("data-tok")];
     if (!p) return;
-    var name = t(PILL_NAME[p.k]), txt = name;
-    if (!p.nm) {
-      var v = tokenValue(p.k, p.f, ctx);
-      if (v) txt = NAMED[p.k] ? name + " " + v : v;
-    }
+    var name = t(PILL_NAME[p.k]), txt = name; // the label is the value the pill produces (title, location and count show their name)
+    if (!p.nm) txt = tokenValue(p.k, p.f, ctx) || name;
     var tx = q(pill, ".pk-t");
     if (tx.textContent !== txt) tx.textContent = txt;
     var tip = name + (p.pat ? ": " + p.pat : "");
@@ -2154,6 +2169,8 @@
   }
   function refreshPills(ctx) {
     if (composing) return;
+    // Pills show example values; an event without an end time still shows an example end.
+    if (!ctx.end) ctx = { tz: ctx.tz, start: ctx.start, end: new Date(ctx.start.getTime() + 90 * 60000), count: ctx.count, title: ctx.title, location: ctx.location };
     Array.prototype.forEach.call(document.querySelectorAll("#panelEmail .pill[data-tok]"), function (pill) {
       setPillLabel(pill, ctx);
     });
@@ -2337,46 +2354,50 @@
     Array.prototype.forEach.call(document.querySelectorAll(".pe.dragover"), function (e) { e.classList.remove("dragover"); });
   }
 
+  // Palette tree: category > sub-category > pills. Every format is shown.
+  var PAL = [
+    { c: "pgEvent", subs: [{ toks: ["title:", "location:", "count:"] }] },
+    { c: "pgDate", subs: [
+      { s: "psEn", l: "en", toks: ["date:dow_en", "date:dmon_y_en"] },
+      { s: "psJa", l: "ja", toks: ["date:ymd_ja", "date:md_dow_ja", "date:ymd_dow_ja"] },
+      { s: "psNum", toks: ["date:iso", "date:ymd_slash", "date:dmy4", "date:dmy2", "date:mdy4"] }
+    ] },
+    { c: "pgTime", subs: ["start", "end", "dur", "tz", "times", "endtimes"].map(function (k) {
+      return { s: PILL_NAME[k], k: k };
+    }) }
+  ];
   function buildPalette() {
     var host = $("palette");
     host.textContent = "";
-    var anyAlt = false;
-    PILL_GROUPS.forEach(function (gk, gi) {
-      var row = document.createElement("div"), lab = document.createElement("span");
-      row.className = "pgroup";
-      row.setAttribute("role", "group");
-      row.setAttribute("aria-label", t(gk));
-      lab.className = "pgl";
-      lab.textContent = t(gk);
-      row.appendChild(lab);
-      var pills = document.createElement("div");
-      pills.className = "pgp";
-      PILL_FMTS.forEach(function (p) {
-        if (p.g !== gi) return;
-        var direct = p.m.split(" ").indexOf(lang) >= 0;
-        var el = makePill(p.k + ":" + p.f, { pal: 1, alt: !direct });
-        if (!direct) { el.hidden = !showMoreFmts; anyAlt = true; }
-        pills.appendChild(el);
+    PAL.forEach(function (cat) {
+      var box = document.createElement("div"), h = document.createElement("div");
+      box.className = "pgroup";
+      box.setAttribute("role", "group");
+      box.setAttribute("aria-label", t(cat.c));
+      h.className = "pgc";
+      h.textContent = t(cat.c);
+      box.appendChild(h);
+      // The sub-category in the interface language comes first.
+      var subs = cat.subs.slice().sort(function (x, y) { return (y.l === lang ? 1 : 0) - (x.l === lang ? 1 : 0); });
+      subs.forEach(function (sub) {
+        var row = document.createElement("div"), pills = document.createElement("div");
+        row.className = "pgsub";
+        if (sub.s) {
+          var lab = document.createElement("span");
+          lab.className = "pgl";
+          lab.textContent = t(sub.s);
+          row.appendChild(lab);
+        }
+        pills.className = "pgp";
+        var toks = sub.toks || PILL_FMTS.filter(function (p) { return p.k === sub.k; }).map(function (p) { return p.k + ":" + p.f; });
+        toks.forEach(function (key) { pills.appendChild(makePill(key, { pal: 1 })); });
+        row.appendChild(pills);
+        box.appendChild(row);
       });
-      row.appendChild(pills);
-      host.appendChild(row);
+      host.appendChild(box);
     });
-    if (anyAlt) {
-      var more = document.createElement("button");
-      more.type = "button"; more.id = "palMore"; more.className = "secondary small";
-      more.setAttribute("aria-expanded", showMoreFmts ? "true" : "false");
-      more.textContent = t(showMoreFmts ? "pFewer" : "pMore");
-      host.appendChild(more);
-    }
   }
   $("palette").addEventListener("click", function (e) {
-    if (e.target.id === "palMore") {
-      showMoreFmts = !showMoreFmts;
-      e.target.setAttribute("aria-expanded", showMoreFmts ? "true" : "false");
-      e.target.textContent = t(showMoreFmts ? "pFewer" : "pMore");
-      Array.prototype.forEach.call($("palette").querySelectorAll(".pill.alt"), function (p) { p.hidden = !showMoreFmts; });
-      return;
-    }
     var pill = pillOf(e.target);
     if (pill) insertPillFromPalette(pill.getAttribute("data-tok"));
   });
@@ -2696,6 +2717,7 @@
       tabEl(id).tabIndex = on ? 0 : -1;
       panelEl(id).hidden = !on;
     });
+    if (which === "download") renderGenUi();
   }
   TAB_IDS.forEach(function (id, i) {
     tabEl(id).addEventListener("click", function () { showTab(id); });
@@ -3022,27 +3044,19 @@
     if (e.key === "Enter" && !e.isComposing && e.target.tagName === "INPUT") e.preventDefault();
   });
 
-  // Generate: only the selected events are checked. Blocked until all of them are valid;
-  // the first invalid card is scrolled into view. Nothing is downloaded until a Download button is used.
+  // Builds the files for the selected events: {sig, files}, or null if one of them is invalid (the event then
+  // shows its error and the Download tab lists it). Nothing is downloaded until a Download button is used.
   $("form").addEventListener("submit", function (e) { e.preventDefault(); });
-  $("genBtn").addEventListener("click", function () {
-    var sel = selectedCards();
-    if (!sel.length) return;
-    var evs = [], firstBad = null;
+  function buildGenerated(sel) {
+    var evs = [], bad = false;
     cards().forEach(function (card) {
-      if (sel.indexOf(card) < 0) { card._msg = liveMsg(card); renderCardMsg(card); return; }
+      if (sel.indexOf(card) < 0) return;
       var err = validateCard(card, evs);
+      if (err) bad = true;
       card._msg = err ? { key: err, kind: "error" } : infoFor(card);
       renderCardMsg(card);
-      if (err && !firstBad) firstBad = card;
     });
-    renderOutput();
-    if (firstBad) {
-      showTab("events");
-      setActive(firstBad);
-      if (firstBad.scrollIntoView) firstBad.scrollIntoView({ block: "center" });
-      return;
-    }
+    if (bad) return null;
     var files = [];
     if (settings.fileMode === "separate") {
       var names = uniqueNames(evs.map(function (ev) { return fileName(ev.title, ev.dateStr, 0); }));
@@ -3053,10 +3067,8 @@
         titles: evs.map(function (ev) { return ev.title; })
       });
     }
-    generated = { sig: genSig(), files: files };
-    renderFileList();
-    if ($("fileList").scrollIntoView) $("fileList").scrollIntoView({ block: "nearest" });
-  });
+    return { sig: genSig(), files: files };
+  }
 
   // File layout and selection controls
   Array.prototype.forEach.call(document.querySelectorAll('input[name="fileMode"]'), function (r) {
