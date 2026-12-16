@@ -376,11 +376,17 @@
   .pill.pal { padding: 1px 10px; background: var(--card); cursor: pointer; }
   .pill.pal:hover { background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
   .pill.pal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .palette { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .palette { display: flex; align-items: flex-start; margin-top: 14px; }
+  .palpane { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 0 10px 10px 10px; }
+  .pzone { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+  .pzone select { width: auto; max-width: 100%; margin: 0; }
+  .pill .pk-z { font-size: 0.7rem; font-weight: 600; line-height: 1.3; padding: 0 5px; margin-left: -4px; border-radius: 999px;
+    border: 1px solid var(--accent); }
   .pgroup { display: flex; flex-direction: column; gap: 4px; }
   .pgc { font-size: 0.9rem; font-weight: 700; }
   .pgsub { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-start; padding-left: 12px; }
-  .pgl { flex: 0 0 8em; padding-top: 2px; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+  .pgl { flex: 0 0 10em; padding-top: 2px; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
   .pgp { display: flex; flex: 1 1 0; flex-wrap: wrap; gap: 4px; min-width: 0; }
   @media (max-width: 520px) { .pgl { flex-basis: 100%; padding-top: 0; } .pgp { flex-basis: 100%; } .pgsub { padding-left: 0; } }
   #dropCaret { position: fixed; z-index: 30; width: 2px; background: var(--accent); pointer-events: none; }
@@ -462,9 +468,6 @@
 
         <label id="lblTplIntro" data-i18n="tplIntro"></label>
         <div id="tplIntro" class="pe r2" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lblTplIntro"></div>
-
-        <label id="lblTplLine" data-i18n="tplLine"></label>
-        <div id="tplLine" class="pe r2" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lblTplLine"></div>
 
         <label id="lblTplClosing" data-i18n="tplClosing"></label>
         <div id="tplClosing" class="pe r3" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lblTplClosing"></div>
@@ -555,20 +558,40 @@
     en: {
       subjectTpl: "{title} – {date:dow_en}",
       introTpl: "Please find attached a calendar invite.",
-      lineTpl: "{title} on {date:dow_en} at {times:en}.",
       closingTpl: "The file adjusts automatically to your local time.\n" +
         "Just double-click the attached file to add it to your calendar."
     },
     ja: {
       subjectTpl: "{title} – {date:md_dow_ja}",
       introTpl: "カレンダーの招待状を添付します。",
-      lineTpl: "{title}：{date:md_dow_ja} {times:ja}",
       closingTpl: "添付のファイルは、お使いのローカル時間に自動で調整されます。\n" +
         "添付ファイルをダブルクリックすると、カレンダーに追加されます。"
     }
   };
-  var TPL_KEYS = ["subjectTpl", "introTpl", "lineTpl", "closingTpl"];
-  var TPL_MAX = { subjectTpl: 1000, introTpl: 2000, lineTpl: 2000, closingTpl: 2000 };
+  // Time of an event (k: "start" or "end") in the event's zone, then in the shared zones, as pills.
+  function zoneToks(lc, k, zones, ref) {
+    var list = [""].concat(zones.filter(function (z) { return z !== ref; }));
+    var parts = list.map(function (z) {
+      var at = z ? "#" + z : "";
+      var tm = "{" + k + ":24h" + at + "}", nm = "{tz:" + (lc === "ja" ? "name_ja" : "name_en") + at + "}";
+      return lc === "ja" ? tm + "(" + nm + ")" : tm + " (" + nm + ")";
+    });
+    if (lc === "ja") return parts.join("、");
+    return parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts[0];
+  }
+  // The default line follows the shared zone list until it is edited.
+  function defaultLine(lc, zones, ref) {
+    return lc === "ja" ? "{title}：{date:md_dow_ja} " + zoneToks("ja", "start", zones, ref)
+                       : "{title} on {date:dow_en} at " + zoneToks("en", "start", zones, ref) + ".";
+  }
+  // Old composite tokens ({times:en}, {endtimes:ja}, {end_times}) become the equivalent elementary pills.
+  function expandLegacy(text, zones, ref) {
+    return text.replace(/\{(times|endtimes|end_times)(?::([A-Za-z0-9_]+))?\}/g, function (m, k, f) {
+      return zoneToks(f === "ja" ? "ja" : "en", k === "times" ? "start" : "end", zones || settings.zones, ref || settings.refTz);
+    });
+  }
+  var TPL_KEYS = ["subjectTpl", "introTpl", "closingTpl"];
+  var TPL_MAX = { subjectTpl: 1000, introTpl: 2000, closingTpl: 2000 };
   // Defaults of versions before 4 (English only, one fixed date format).
   var LEGACY_TPL = {
     subjectTpl: "{title} – {date}",
@@ -577,48 +600,74 @@
     closingTpl: "The file adjusts automatically to your local time.\n" +
       "Just double-click the attached file to add it to your calendar."
   };
-  // Pill formats. k: token key. f: format. o: output language. m: UI languages that list it directly (the others
-  // are behind "More formats"). g: palette group. pat: pattern shown in the tooltip. nm: the pill shows its name
-  // instead of an example. sp: the pattern is shown on the pill (numeric dates are ambiguous).
-  var PILL_NAME = { title: "pTitle", location: "pLocation", count: "pCount", date: "pDate", start: "pStart", end: "pEnd",
-                    dur: "pDur", tz: "pTz", times: "pTimes", endtimes: "pEndtimes" };
-  var PILL_DEFAULT = { date: "dow_en", start: "24h", end: "24h", dur: "hm_en", tz: "name_en", times: "en", endtimes: "en" };
+  // Pill formats. k: token key. f: format. pat: pattern shown in the tooltip. nm: the pill shows its name instead of an
+  // example. sp: the pattern is shown on the pill (short numeric parts are ambiguous). z: the pill can carry a time zone.
+  // Every pill except the event count can carry an event number (token: {key:format@2#Asia/Tokyo}).
+  var PILL_NAME = { title: "pTitle", location: "pLocation", count: "pCount", date: "pDate", year: "pYear", month: "pMonth",
+                    day: "pDay", weekday: "pWeekday", start: "pStart", end: "pEnd", dur: "pDur", tz: "pTz" };
+  var PILL_DEFAULT = { date: "dow_en", year: "y4", month: "num", day: "num", weekday: "en", start: "24h", end: "24h",
+                       dur: "hm_en", tz: "name_en" };
   var PILL_FMTS = [
-    { g: 0, k: "title", f: "", o: "any", m: "en ja", nm: 1 },
-    { g: 0, k: "location", f: "", o: "any", m: "en ja", nm: 1 },
-    { g: 0, k: "count", f: "", o: "any", m: "en ja", nm: 1 },
-    { g: 1, k: "date", f: "dow_en", o: "en", m: "en", pat: "dddd DD MMMM" },
-    { g: 1, k: "date", f: "dmon_y_en", o: "en", m: "en", pat: "D MMM YYYY" },
-    { g: 1, k: "date", f: "ymd_ja", o: "ja", m: "ja", pat: "YYYY年M月D日" },
-    { g: 1, k: "date", f: "md_dow_ja", o: "ja", m: "ja", pat: "M月D日(曜日)" },
-    { g: 1, k: "date", f: "ymd_dow_ja", o: "ja", m: "ja", pat: "YYYY年M月D日(曜日)" },
-    { g: 1, k: "date", f: "ymd_slash", o: "any", m: "ja", pat: "YYYY/MM/DD" },
-    { g: 1, k: "date", f: "iso", o: "any", m: "en ja", pat: "YYYY-MM-DD" },
-    { g: 1, k: "date", f: "dmy4", o: "any", m: "en", pat: "DD/MM/YYYY", sp: 1 },
-    { g: 1, k: "date", f: "dmy2", o: "any", m: "en", pat: "DD-MM-YY", sp: 1 },
-    { g: 1, k: "date", f: "mdy4", o: "any", m: "", pat: "MM/DD/YYYY", sp: 1 },
-    { g: 2, k: "start", f: "24h", o: "any", m: "en ja", pat: "HH:mm" },
-    { g: 2, k: "start", f: "12h", o: "en", m: "en", pat: "h:mm AM/PM" },
-    { g: 2, k: "start", f: "12h_ja", o: "ja", m: "ja", pat: "午前/午後 h:mm" },
-    { g: 2, k: "end", f: "24h", o: "any", m: "en ja", pat: "HH:mm" },
-    { g: 2, k: "end", f: "12h", o: "en", m: "en", pat: "h:mm AM/PM" },
-    { g: 2, k: "end", f: "12h_ja", o: "ja", m: "ja", pat: "午前/午後 h:mm" },
-    { g: 2, k: "dur", f: "hm_en", o: "en", m: "en", pat: "H h M min" },
-    { g: 2, k: "dur", f: "min_en", o: "en", m: "en", pat: "N min" },
-    { g: 2, k: "dur", f: "hm_ja", o: "ja", m: "ja", pat: "H時間M分" },
-    { g: 2, k: "dur", f: "min_ja", o: "ja", m: "ja", pat: "N分" },
-    { g: 2, k: "tz", f: "name_en", o: "en", m: "en" },
-    { g: 2, k: "tz", f: "name_ja", o: "ja", m: "ja" },
-    { g: 2, k: "tz", f: "id", o: "any", m: "en ja", pat: "Area/City" },
-    { g: 2, k: "tz", f: "utc", o: "any", m: "en ja", pat: "UTC±h" },
-    { g: 3, k: "times", f: "en", o: "en", m: "en" },
-    { g: 3, k: "times", f: "ja", o: "ja", m: "ja" },
-    { g: 3, k: "endtimes", f: "en", o: "en", m: "en" },
-    { g: 3, k: "endtimes", f: "ja", o: "ja", m: "ja" }
+    { k: "title", f: "", nm: 1 },
+    { k: "location", f: "", nm: 1 },
+    { k: "count", f: "", nm: 1 },
+    { k: "date", f: "dow_en", z: 1, pat: "dddd DD MMMM" },
+    { k: "date", f: "dmon_y_en", z: 1, pat: "D MMM YYYY" },
+    { k: "date", f: "ymd_ja", z: 1, pat: "YYYY年M月D日" },
+    { k: "date", f: "md_dow_ja", z: 1, pat: "M月D日(曜日)" },
+    { k: "date", f: "ymd_dow_ja", z: 1, pat: "YYYY年M月D日(曜日)" },
+    { k: "date", f: "ymd_slash", z: 1, pat: "YYYY/MM/DD" },
+    { k: "date", f: "iso", z: 1, pat: "YYYY-MM-DD" },
+    { k: "date", f: "dmy4", z: 1, pat: "DD/MM/YYYY", sp: 1 },
+    { k: "date", f: "dmy2", z: 1, pat: "DD-MM-YY", sp: 1 },
+    { k: "date", f: "mdy4", z: 1, pat: "MM/DD/YYYY", sp: 1 },
+    { k: "year", f: "y4", z: 1, pat: "YYYY" },
+    { k: "year", f: "y2", z: 1, pat: "YY", sp: 1 },
+    { k: "month", f: "num", z: 1, pat: "M", sp: 1 },
+    { k: "month", f: "num2", z: 1, pat: "MM", sp: 1 },
+    { k: "month", f: "en", z: 1, pat: "MMMM" },
+    { k: "month", f: "en3", z: 1, pat: "MMM" },
+    { k: "day", f: "num", z: 1, pat: "D", sp: 1 },
+    { k: "day", f: "num2", z: 1, pat: "DD", sp: 1 },
+    { k: "weekday", f: "en", z: 1, pat: "dddd" },
+    { k: "weekday", f: "en3", z: 1, pat: "ddd" },
+    { k: "weekday", f: "ja", z: 1, pat: "曜日(1字)" },
+    { k: "start", f: "24h", z: 1, pat: "HH:mm" },
+    { k: "start", f: "12h", z: 1, pat: "h:mm AM/PM" },
+    { k: "start", f: "12h_ja", z: 1, pat: "午前/午後 h:mm" },
+    { k: "start", f: "h24", z: 1, pat: "H", sp: 1 },
+    { k: "start", f: "hh24", z: 1, pat: "HH", sp: 1 },
+    { k: "start", f: "h12", z: 1, pat: "h", sp: 1 },
+    { k: "start", f: "m", z: 1, pat: "m", sp: 1 },
+    { k: "start", f: "mm", z: 1, pat: "mm", sp: 1 },
+    { k: "start", f: "ampm_en", z: 1, pat: "AM/PM" },
+    { k: "start", f: "ampm_ja", z: 1, pat: "午前/午後" },
+    { k: "end", f: "24h", z: 1, pat: "HH:mm" },
+    { k: "end", f: "12h", z: 1, pat: "h:mm AM/PM" },
+    { k: "end", f: "12h_ja", z: 1, pat: "午前/午後 h:mm" },
+    { k: "end", f: "h24", z: 1, pat: "H", sp: 1 },
+    { k: "end", f: "hh24", z: 1, pat: "HH", sp: 1 },
+    { k: "end", f: "h12", z: 1, pat: "h", sp: 1 },
+    { k: "end", f: "m", z: 1, pat: "m", sp: 1 },
+    { k: "end", f: "mm", z: 1, pat: "mm", sp: 1 },
+    { k: "end", f: "ampm_en", z: 1, pat: "AM/PM" },
+    { k: "end", f: "ampm_ja", z: 1, pat: "午前/午後" },
+    { k: "dur", f: "hm_en", pat: "H h M min" },
+    { k: "dur", f: "min_en", pat: "N min" },
+    { k: "dur", f: "hm_ja", pat: "H時間M分" },
+    { k: "dur", f: "min_ja", pat: "N分" },
+    { k: "dur", f: "h", pat: "H", sp: 1 },
+    { k: "dur", f: "m", pat: "M", sp: 1 },
+    { k: "dur", f: "n", pat: "N", sp: 1 },
+    { k: "tz", f: "name_en", z: 1 },
+    { k: "tz", f: "name_ja", z: 1 },
+    { k: "tz", f: "id", z: 1, pat: "Area/City" },
+    { k: "tz", f: "utc", z: 1, pat: "UTC±h" }
   ];
   var PILL_BY = {};
   PILL_FMTS.forEach(function (p) { PILL_BY[p.k + ":" + p.f] = p; });
-  var TOKEN_SRC = "\\{([a-z_]+)(?::([A-Za-z0-9_]+))?\\}";
+  // {key}, {key:format}, optionally followed by @event number and #time zone.
+  var TOKEN_SRC = "\\{([a-z_]+)(?::([A-Za-z0-9_]*))?(?:@(\\d{1,2}))?(?:#([A-Za-z0-9_+\\-/]+))?\\}";
   var MON_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   var MON3_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var WD_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -690,13 +739,17 @@
       btnAddZone: "Add", btnRestoreZones: "Restore default list", remove: "Remove", btnClose: "Close",
       theme: "Theme", themeSystem: "Auto (system)", themeLight: "Light", themeDark: "Dark",
       tplHeading: "Template",
-      tplSubject: "Subject", tplIntro: "Introduction (once)", tplLine: "Line per event", tplClosing: "Closing (once)",
+      tplSubject: "Subject", tplIntro: "Introduction", tplClosing: "Closing",
       tplInsert: "Click a pill to insert it at the cursor, or drag it into a box. Drag a pill out of a box to remove it.",
-      tplHelp: "Pills marked “1st” use the first selected event. The text a pill produces keeps the language of its format, whatever the interface language.",
+      tplHelp: "Each tab holds the pills of one event: its number is shown on the pill, and the pill stays empty if that event is not selected. Pills marked “1st” use the first selected event. The text a pill produces keeps the language of its format, whatever the interface language.",
       pgEvent: "Event", pgDate: "Date", pgTime: "Time", psEn: "English", psJa: "Japanese", psNum: "Numeric",
       pTitle: "Title", pLocation: "Location", pCount: "Event count", pDate: "Date", pStart: "Start", pEnd: "End",
-      pDur: "Duration", pTz: "Time zone", pTimes: "Start in all zones", pEndtimes: "End in all zones",
-      pFirst: "1st", pFirstTip: "Uses the first selected event",
+      pDur: "Duration", pTz: "Time zone", pYear: "Year", pMonth: "Month", pDay: "Day", pWeekday: "Weekday",
+      pFirst: "1st", pFirstTip: "Uses the first selected event", pEventN: "Event {n}",
+      pzLabel: "Time zone of date, time and zone pills:", pzEvent: "The event's time zone",
+      psYear: "Year", psMonth: "Month", psDay: "Day", psWeekday: "Weekday",
+      psFullEn: "Full date, English", psFullJa: "Full date, Japanese", psFullNum: "Full date, numeric",
+      psStart: "Start", psEnd: "End", psDur: "Duration", psTz: "Time zone",
       tplReset: "Reset template",
       genSubject: "Subject", genBody: "Message",
       phGenerated: "Enter the date and start time of an event to generate the text.",
@@ -707,8 +760,7 @@
       eOrder: "End time must be later than start time.",
       eGap: "This time does not exist in the time zone (daylight saving transition).",
       eTz: "Unknown time zone: {tz}",
-      eDup: "This time zone is already in the list.",
-      moreSuffix: " (+{n} more)"
+      eDup: "This time zone is already in the list."
     },
     ja: {
       pageTitle: "カレンダー招待ジェネレーター",
@@ -761,13 +813,17 @@
       btnAddZone: "追加", btnRestoreZones: "初期リストに戻す", remove: "削除", btnClose: "閉じる",
       theme: "テーマ", themeSystem: "自動(システム)", themeLight: "ライト", themeDark: "ダーク",
       tplHeading: "テンプレート",
-      tplSubject: "件名", tplIntro: "冒頭(1回のみ)", tplLine: "イベントごとの行", tplClosing: "結び(1回のみ)",
+      tplSubject: "件名", tplIntro: "冒頭", tplClosing: "結び",
       tplInsert: "タグをクリックするとカーソル位置に挿入されます。ドラッグして枠の中に入れることもできます。枠の外へドラッグすると削除されます。",
-      tplHelp: "「1件目」と表示されたタグは、選択されたイベントのうち最初のイベントの値を使います。タグが出力する文章の言語は、画面の言語に関わらずタグの形式で決まります。",
+      tplHelp: "各タブには、そのイベントのタグが入っています。タグにはイベントの番号が表示され、そのイベントが選択されていないと空になります。「1件目」と表示されたタグは、選択された最初のイベントの値を使います。タグが出力する文章の言語は、画面の言語に関わらずタグの形式で決まります。",
       pgEvent: "イベント", pgDate: "日付", pgTime: "時刻", psEn: "英語", psJa: "日本語", psNum: "数字",
       pTitle: "タイトル", pLocation: "場所", pCount: "イベント数", pDate: "日付", pStart: "開始", pEnd: "終了",
-      pDur: "所要時間", pTz: "タイムゾーン", pTimes: "全ゾーンの開始時刻", pEndtimes: "全ゾーンの終了時刻",
-      pFirst: "1件目", pFirstTip: "最初に選択されたイベントの値を使用",
+      pDur: "所要時間", pTz: "タイムゾーン", pYear: "年", pMonth: "月", pDay: "日", pWeekday: "曜日",
+      pFirst: "1件目", pFirstTip: "最初に選択されたイベントの値を使用", pEventN: "イベント {n}",
+      pzLabel: "日付・時刻・タイムゾーンのピルのタイムゾーン:", pzEvent: "イベントのタイムゾーン",
+      psYear: "年", psMonth: "月", psDay: "日", psWeekday: "曜日",
+      psFullEn: "日付全体(英語)", psFullJa: "日付全体(日本語)", psFullNum: "日付全体(数字)",
+      psStart: "開始", psEnd: "終了", psDur: "所要時間", psTz: "タイムゾーン",
       tplReset: "テンプレートを初期化",
       genSubject: "件名", genBody: "本文",
       phGenerated: "イベントの日付と開始時刻を入力すると文面が生成されます。",
@@ -778,8 +834,7 @@
       eOrder: "終了時刻は開始時刻より後にしてください。",
       eGap: "この時刻はタイムゾーンに存在しません(夏時間の切り替え)。",
       eTz: "不明なタイムゾーンです: {tz}",
-      eDup: "このタイムゾーンはすでにリストにあります。",
-      moreSuffix: "(他{n}件)"
+      eDup: "このタイムゾーンはすでにリストにあります。"
     }
   };
 
@@ -895,7 +950,7 @@
 
   function loadSettings() {
     var s = { v: SETTINGS_VERSION, lang: null, theme: "system", fileMode: "combined", refTz: DEFAULT_REF, zones: DEFAULT_ZONES.slice(),
-              subjectTpl: null, introTpl: null, lineTpl: null, closingTpl: null, templates: [] };
+              subjectTpl: null, introTpl: null, closingTpl: null, templates: [] };
     try {
       var raw = localStorage.getItem(STORE_KEY);
       if (raw) {
@@ -923,6 +978,7 @@
             if (c && !seen[c]) { seen[c] = 1; s.zones.push(c); }
           });
         }
+        TPL_KEYS.forEach(function (k) { if (typeof s[k] === "string") s[k] = expandLegacy(s[k], s.zones, s.refTz); });
       } else {
         var old = localStorage.getItem("icsLang");
         if (old === "en" || old === "ja") s.lang = old;
@@ -2040,25 +2096,43 @@
 
   // A template is text with tokens: {title}, {location}, {count} and {key:format} for the others (PILL_FMTS).
   // The editors show every valid token as a pill. Invalid tokens stay plain text.
-  var TPL_FIELDS = { tplSubject: "subjectTpl", tplIntro: "introTpl", tplLine: "lineTpl", tplClosing: "closingTpl" };
+  var TPL_FIELDS = { tplSubject: "subjectTpl", tplIntro: "introTpl", tplClosing: "closingTpl" };
   function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
-  // Canonical "key:format" for a token, or null if it is not valid. A missing format gets the default one.
-  function normTok(k, f) {
-    if (k === "end_times") { k = "endtimes"; if (!f) f = "en"; }
-    if (!f) f = hasOwn(PILL_DEFAULT, k) ? PILL_DEFAULT[k] : "";
-    var key = k + ":" + f;
-    return hasOwn(PILL_BY, key) ? key : null;
+  // A pill key is "key:format" plus optional "@event" and "#zone". parseKey splits it.
+  function parseKey(key) {
+    var m = /^([a-z_]+):([A-Za-z0-9_]*)(?:@(\d+))?(?:#(.+))?$/.exec(key);
+    return m ? { k: m[1], f: m[2], n: m[3] ? +m[3] : 0, z: m[4] || "", base: m[1] + ":" + m[2] } : null;
   }
-  function tokStr(key) { return "{" + (key.charAt(key.length - 1) === ":" ? key.slice(0, -1) : key) + "}"; }
+  // Canonical pill key for a token, or null if it is not valid. A missing format gets the default one.
+  function normTok(k, f, n, z) {
+    if (!f) f = hasOwn(PILL_DEFAULT, k) ? PILL_DEFAULT[k] : "";
+    var base = k + ":" + f;
+    if (!hasOwn(PILL_BY, base)) return null;
+    var p = PILL_BY[base];
+    if (n !== undefined && n !== "") {
+      n = +n;
+      if (!(n >= 1 && n <= MAX_EVENTS) || p.k === "count") return null;
+    } else n = 0;
+    if (z) {
+      z = p.z ? canonTz(z) : null;
+      if (!z) return null;
+    } else z = "";
+    return base + (n ? "@" + n : "") + (z ? "#" + z : "");
+  }
+  function tokStr(key) { return "{" + key.replace(/:(?=[@#]|$)/, "") + "}"; }
   function tokRe() { return new RegExp(TOKEN_SRC, "g"); }
   function migrateTpl(s) {
-    return s.replace(tokRe(), function (m, k, f) {
-      var n = normTok(k, f);
-      return n ? tokStr(n) : m;
+    return s.replace(tokRe(), function (m, k, f, n, z) {
+      var key = normTok(k, f, n, z);
+      return key ? tokStr(key) : m;
     });
   }
-  function tplOf(k) { return settings[k] !== null && settings[k] !== undefined ? settings[k] : DEFAULT_TPL[lang][k]; }
+  function tplOf(k) {
+    var v = settings[k];
+    if (v !== null && v !== undefined) return v;
+    return k === "introTpl" ? DEFAULT_TPL[lang].introTpl + "\n" + defaultLine(lang, settings.zones, settings.refTz) : DEFAULT_TPL[lang][k];
+  }
 
   // Date and time parts of an instant in a zone.
   function ymdParts(instant, tz) {
@@ -2082,17 +2156,47 @@
     }
     return "";
   }
+  // Elementary date parts: year, month, day, weekday.
+  function partText(k, f, P) {
+    switch (k + ":" + f) {
+      case "year:y4": return String(P.y);
+      case "year:y2": return pad2(P.y % 100);
+      case "month:num": return String(P.m);
+      case "month:num2": return pad2(P.m);
+      case "month:en": return MON_EN[P.m - 1];
+      case "month:en3": return MON3_EN[P.m - 1];
+      case "day:num": return String(P.d);
+      case "day:num2": return pad2(P.d);
+      case "weekday:en": return WD_EN[P.wd];
+      case "weekday:en3": return WD_EN[P.wd].slice(0, 3);
+      case "weekday:ja": return WD_JA.charAt(P.wd);
+    }
+    return "";
+  }
   function timeText(f, P) {
-    if (f === "24h") return pad2(P.h) + ":" + pad2(P.mi);
     var h12 = P.h % 12 || 12;
-    if (f === "12h") return h12 + ":" + pad2(P.mi) + " " + (P.h < 12 ? "AM" : "PM");
-    return (P.h < 12 ? "午前" : "午後") + h12 + ":" + pad2(P.mi); // 12h_ja
+    switch (f) {
+      case "24h": return pad2(P.h) + ":" + pad2(P.mi);
+      case "12h": return h12 + ":" + pad2(P.mi) + " " + (P.h < 12 ? "AM" : "PM");
+      case "12h_ja": return (P.h < 12 ? "午前" : "午後") + h12 + ":" + pad2(P.mi);
+      case "h24": return String(P.h);
+      case "hh24": return pad2(P.h);
+      case "h12": return String(h12);
+      case "m": return String(P.mi);
+      case "mm": return pad2(P.mi);
+      case "ampm_en": return P.h < 12 ? "AM" : "PM";
+      case "ampm_ja": return P.h < 12 ? "午前" : "午後";
+    }
+    return "";
   }
   function durText(f, min) {
     var h = Math.floor(min / 60), m = min % 60;
     if (f === "min_en") return min + " min";
     if (f === "min_ja") return min + "分";
     if (f === "hm_ja") return h ? h + "時間" + (m ? m + "分" : "") : m + "分";
+    if (f === "h") return String(h);
+    if (f === "m") return String(m);
+    if (f === "n") return String(min);
     return h ? h + " h" + (m ? " " + m + " min" : "") : m + " min"; // hm_en
   }
   // Some engines report old names for renamed zones; the pill shows the current name.
@@ -2109,46 +2213,38 @@
     var a = Math.abs(off), h = Math.floor(a / 60), m = a % 60;
     return "UTC" + (off < 0 ? "-" : "+") + h + (m ? ":" + pad2(m) : "");
   }
-  // The event's own zone first, then the shared verification zones (same order as the verification section).
-  function timesText(lc, instant, refTz) {
-    var tzs = [refTz];
-    settings.zones.forEach(function (z) { if (z !== refTz) tzs.push(z); });
-    var df = lc === "ja" ? "md_dow_ja" : "dow_en";
-    var refDate = dateText(df, ymdParts(instant, refTz));
-    var list = tzs.map(function (tz) {
-      var P = ymdParts(instant, tz), d = dateText(df, P), tm = timeText("24h", P);
-      if (lc === "ja") return tm + "(" + tzText("name_ja", tz) + (d !== refDate ? "、" + d : "") + ")";
-      return tm + " (" + emailName(tz) + (d !== refDate ? ", " + d : "") + ")";
-    });
-    if (lc === "ja") return list.join("、");
-    return list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list[list.length - 1] : list[0];
-  }
-  // ctx: {tz, start, end (Date or null), title, location, count}
-  function tokenValue(k, f, ctx) {
-    if (ctx.allDay && /^(start|end|dur|tz|times|endtimes)$/.test(k)) return ""; // an all-day event has no times
+  var TIMED = /^(start|end|dur|tz)$/;
+  // ctx: {tz, start, end (Date or null), title, location, count, allDay}. z: time zone of the pill ("" = the event's zone).
+  function tokenValue(k, f, ctx, z) {
+    if (ctx.allDay && TIMED.test(k)) return ""; // an all-day event has no times
+    var tz = z && !ctx.allDay ? z : ctx.tz;
     switch (k) {
       case "title": return ctx.title;
       case "location": return ctx.location;
       case "count": return String(ctx.count);
-      case "date": return dateText(f, ymdParts(ctx.start, ctx.tz));
-      case "start": return timeText(f, ymdParts(ctx.start, ctx.tz));
-      case "end": return ctx.end ? timeText(f, ymdParts(ctx.end, ctx.tz)) : "";
+      case "date": return dateText(f, ymdParts(ctx.start, tz));
+      case "year": case "month": case "day": case "weekday": return partText(k, f, ymdParts(ctx.start, tz));
+      case "start": return timeText(f, ymdParts(ctx.start, tz));
+      case "end": return ctx.end ? timeText(f, ymdParts(ctx.end, tz)) : "";
       case "dur": return ctx.end ? durText(f, Math.round((ctx.end - ctx.start) / 60000)) : "";
-      case "tz": return tzText(f, ctx.tz, ctx.start);
-      case "times": return timesText(f, ctx.start, ctx.tz);
-      case "endtimes": return ctx.end ? timesText(f, ctx.end, ctx.tz) : "";
+      case "tz": return tzText(f, tz, ctx.start);
     }
     return "";
   }
-  function fillTpl(tpl, ctx) {
-    var out = tpl.replace(tokRe(), function (m, k, f) {
-      var n = normTok(k, f);
-      if (!n) return m;
-      var p = PILL_BY[n];
-      return tokenValue(p.k, p.f, ctx);
+  // resolve(n): the context of event n (0: the event of the line, or the first selected event), or null.
+  function fillTpl(tpl, resolve) {
+    var gap = false;
+    var out = expandLegacy(tpl).replace(tokRe(), function (m, k, f, n, z) {
+      var key = normTok(k, f, n, z);
+      if (!key) return m;
+      var P = parseKey(key), p = PILL_BY[P.base], ctx = resolve(P.n);
+      if (!ctx) return "";
+      var v = tokenValue(p.k, p.f, ctx, P.z);
+      if (v === "" && ctx.allDay && TIMED.test(p.k)) gap = true;
+      return v;
     });
-    // All-day: drop the "at" that was left without a time ("... on Monday 04 November at .")
-    return ctx.allDay ? out.replace(/\s+at\s*(?=[.,;:!?]|$)/g, "") : out;
+    // All-day: drop what was left of the times ("... on Monday 04 November at ( ), ( ) and ( ).")
+    return gap ? out.replace(/\s*\(\s*\)/g, "").replace(/\s+at(?:\s*(?:,|and))*\s*(?=[.,;:!?]|$)/g, "").replace(/[\s、]+(?=\n|$)/g, "") : out;
   }
 
   // Selected events that have a valid start. The generated text covers these.
@@ -2174,25 +2270,35 @@
   }
 
   // Generated text: subject from the first event (+ " (+N more)" unless the subject has a count pill), body from
-  // intro, one line per event, closing.
+  // intro, one line per event, closing. Pills without an event number use the first selected event (subject, intro,
+  // closing) or the event of the line; numbered pills use that event (the number on its tab), empty if it is not selected.
+  var palSig = "", zoneSig = null;
   function renderEmail() {
     var outS = $("genSubject"), outB = $("genBody");
-    var items = emailItems();
-    refreshPills(items.length ? ctxOf(items[0], items.length) : sampleCtx());
-    if (!items.length) { outS.value = ""; outB.value = ""; return; }
+    var items = emailItems(), cs = cards(), n = items.length;
+    var byNum = {}, lab = {};
+    items.forEach(function (it) { byNum[cs.indexOf(it.card) + 1] = ctxOf(it, n); });
+    cs.forEach(function (card, i) {
+      var c = compute(card);
+      if (c.start) lab[i + 1] = ctxOf({ card: card, c: c }, n || 1);
+    });
+    var def = n ? ctxOf(items[0], n) : sampleCtx(), sample = sampleCtx();
+    syncPalette();
+    refreshPills(function (num) { return num ? lab[num] || sample : def; });
+    if (!n) { outS.value = ""; outB.value = ""; return; }
 
-    var n = items.length, many = n > 1;
-    var first = ctxOf(items[0], n);
-    var subj = tplOf("subjectTpl");
-    outS.value = fillTpl(subj, first).replace(/\s*\n\s*/g, " ") +
-      (many && !/\{count\}/.test(subj) ? t("moreSuffix", { n: n - 1 }) : "");
-
-    var lines = items.map(function (it) {
-      var line = fillTpl(tplOf("lineTpl"), ctxOf(it, n)).trim();
-      return line && many ? "- " + line : line;
-    }).filter(Boolean);
-    outB.value = [fillTpl(tplOf("introTpl"), first).trim(), lines.join("\n"), fillTpl(tplOf("closingTpl"), first).trim()]
-      .filter(Boolean).join("\n\n");
+    function resolver(cur) { return function (num) { return num ? byNum[num] || null : cur; }; }
+    function fill(k) { return fillTpl(tplOf(k), resolver(def)); }
+    outS.value = fill("subjectTpl").replace(/\s*\n\s*/g, " ");
+    outB.value = [fill("introTpl").trim(), fill("closingTpl").trim()].filter(Boolean).join("\n\n");
+  }
+  // The palette follows the language, the number of events and the zone lists; a template that was never edited
+  // follows the shared zone list.
+  function syncPalette() {
+    var zs = settings.zones.join("|") + "#" + settings.refTz;
+    var sig = lang + "#" + cards().length + "#" + zs;
+    if (zs !== zoneSig) { zoneSig = zs; renderEditors(false); }
+    if (sig !== palSig) { palSig = sig; buildPalette(); }
   }
 
   /* ---------- email text: pill editor ---------- */
@@ -2211,67 +2317,68 @@
     return null;
   }
 
+  function zoneShort(z) { return ZNAMES[lang][z] || cityOf(z); }
   function makePill(key, o) {
-    var p = PILL_BY[key], s = document.createElement("span");
+    var P = parseKey(key), p = PILL_BY[P.base], s = document.createElement("span");
     s.className = "pill" + (o.pal ? " pal" : "");
     s.setAttribute("data-tok", key);
     s.draggable = true;
     if (o.pal) { s.setAttribute("role", "button"); s.tabIndex = 0; } else { s.contentEditable = "false"; }
-    if (!o.pal && o.first && p.k !== "count") {
-      var b = document.createElement("span");
-      b.className = "pk-1";
-      s.appendChild(b);
-    }
-    var tx = document.createElement("span");
-    tx.className = "pk-t";
-    s.appendChild(tx);
-    if (p.sp) {
-      var pt = document.createElement("span");
-      pt.className = "pk-p";
-      pt.textContent = p.pat;
-      s.appendChild(pt);
-    }
+    function add(cls) { var e = document.createElement("span"); e.className = cls; s.appendChild(e); return e; }
+    if (!o.pal && p.k !== "count" && (P.n || o.first)) add("pk-1"); // event number, or "1st"
+    if (P.z) add("pk-z");
+    add("pk-t");
+    if (p.sp) add("pk-p").textContent = p.pat;
     if (!o.pal) {
-      var x = document.createElement("span");
-      x.className = "pk-x";
+      var x = add("pk-x");
       x.setAttribute("role", "button");
       x.textContent = "×";
-      s.appendChild(x);
     }
     return s;
   }
-  function setPillLabel(pill, ctx) {
-    var p = PILL_BY[pill.getAttribute("data-tok")];
+  function setPillLabel(pill, ctxFor) {
+    var P = parseKey(pill.getAttribute("data-tok")), p = P && PILL_BY[P.base];
     if (!p) return;
     var name = t(PILL_NAME[p.k]), txt = name; // the label is the value the pill produces (title, location and count show their name)
-    if (!p.nm) txt = tokenValue(p.k, p.f, ctx) || name;
+    if (!p.nm) txt = tokenValue(p.k, p.f, ctxFor(P.n), P.z) || name;
     var tx = q(pill, ".pk-t");
     if (tx.textContent !== txt) tx.textContent = txt;
     var tip = name + (p.pat ? ": " + p.pat : "");
     var b = q(pill, ".pk-1");
     if (b) {
-      if (b.textContent !== t("pFirst")) b.textContent = t("pFirst");
-      tip += " (" + t("pFirstTip") + ")";
+      var bt = P.n ? String(P.n) : t("pFirst");
+      if (b.textContent !== bt) b.textContent = bt;
+      tip += " (" + (P.n ? t("pEventN", { n: P.n }) : t("pFirstTip")) + ")";
+    }
+    var zb = q(pill, ".pk-z");
+    if (zb) {
+      if (zb.textContent !== zoneShort(P.z)) zb.textContent = zoneShort(P.z);
+      tip += " – " + P.z;
     }
     if (pill.title !== tip) pill.title = tip;
     var x = q(pill, ".pk-x");
     if (x) x.setAttribute("aria-label", t("remove") + ": " + name);
   }
-  function refreshPills(ctx) {
+  // ctxFor(n): context for the example values of pills of event n (0: the default event).
+  function refreshPills(ctxFor) {
     if (composing) return;
     // Pills show example values; an event without an end time still shows an example end.
-    if (!ctx.end) ctx = { tz: ctx.tz, start: ctx.start, end: new Date(ctx.start.getTime() + 90 * 60000), count: ctx.count, title: ctx.title, location: ctx.location };
+    function withEnd(ctx) {
+      return ctx.end ? ctx : { tz: ctx.tz, start: ctx.start, end: new Date(ctx.start.getTime() + 90 * 60000), count: ctx.count, title: ctx.title,
+                               location: ctx.location, allDay: ctx.allDay };
+    }
     Array.prototype.forEach.call(document.querySelectorAll("#panelEmail .pill[data-tok]"), function (pill) {
-      setPillLabel(pill, ctx);
+      setPillLabel(pill, function (num) { return withEnd(ctxFor(num)); });
     });
   }
 
   // Template text -> nodes (text and pills).
   function buildNodes(text, first) {
     var frag = document.createDocumentFragment(), re = tokRe(), pos = 0, m;
+    text = expandLegacy(text);
     function plain(s) { if (s) frag.appendChild(document.createTextNode(s)); }
     while ((m = re.exec(text))) {
-      var key = normTok(m[1], m[2]);
+      var key = normTok(m[1], m[2], m[3], m[4]);
       if (!key) continue;
       plain(text.slice(pos, m.index));
       frag.appendChild(makePill(key, { first: first }));
@@ -2289,14 +2396,14 @@
       } else if (c.nodeType === 1) {
         if (c.classList.contains("pill")) {
           var k = c.getAttribute("data-tok");
-          if (hasOwn(PILL_BY, k)) out += tokStr(k);
+          if (parseKey(k) && hasOwn(PILL_BY, parseKey(k).base)) out += tokStr(k);
         } else if (c.tagName !== "BR") {
           var inner = serialize(c);
           out += /^(DIV|P)$/.test(c.tagName) && out && out.charAt(out.length - 1) !== "\n" ? "\n" + inner : inner;
         }
       }
     }
-    return out.replace(/ /g, " ");
+    return out.replace(/ /g, " ");
   }
   // A trailing <br> keeps a last empty line visible and the caret placeable after a last pill.
   function ensurePad(ed) {
@@ -2332,14 +2439,16 @@
     if (!n || n.nodeType !== 3 || !ed.contains(n)) return;
     var re = tokRe(), m;
     while ((m = re.exec(n.data))) {
-      var key = normTok(m[1], m[2]);
-      if (!key || m.index + m[0].length !== off) continue;
+      var legacy = /^(times|endtimes|end_times)$/.test(m[1]);
+      var key = legacy ? null : normTok(m[1], m[2], m[3], m[4]);
+      if (!(key || legacy) || m.index + m[0].length !== off) continue;
       var mid = n.splitText(m.index);
       mid.splitText(m[0].length);
-      var pill = makePill(key, { first: ed.getAttribute("data-first") === "1" });
-      mid.parentNode.replaceChild(pill, mid);
+      var nodes = buildNodes(key ? tokStr(key) : m[0], ed.getAttribute("data-first") === "1"), last = nodes.lastChild;
+      if (!last) continue;
+      mid.parentNode.replaceChild(nodes, mid);
       var r = document.createRange();
-      r.setStartAfter(pill);
+      r.setStartAfter(last);
       r.collapse(true);
       sel.removeAllRanges();
       sel.addRange(r);
@@ -2393,7 +2502,7 @@
   }
   // Palette: insert a pill at the last caret position (or at the end of the line template).
   function insertPillFromPalette(key) {
-    var ed = lastEd || $("tplLine"), r;
+    var ed = lastEd || $("tplIntro"), r;
     if (lastEd && lastRange && ed.contains(lastRange.startContainer) && ed.contains(lastRange.endContainer)) r = lastRange.cloneRange();
     else r = endRange(ed);
     setCaret(ed, insertNodes(ed, r, buildNodes(tokStr(key), ed.getAttribute("data-first") === "1")));
@@ -2444,21 +2553,99 @@
     Array.prototype.forEach.call(document.querySelectorAll(".pe.dragover"), function (e) { e.classList.remove("dragover"); });
   }
 
-  // Palette tree: category > sub-category > pills. Every format is shown.
+  // Palette: vertical tabs ("Each" and one per event), a zone selector and the pills: category > sub-category > pills.
+  function fmtToks(k) {
+    return PILL_FMTS.filter(function (p) { return p.k === k; }).map(function (p) { return p.k + ":" + p.f; });
+  }
   var PAL = [
     { c: "pgEvent", subs: [{ toks: ["title:", "location:", "count:"] }] },
     { c: "pgDate", subs: [
-      { s: "psEn", l: "en", toks: ["date:dow_en", "date:dmon_y_en"] },
-      { s: "psJa", l: "ja", toks: ["date:ymd_ja", "date:md_dow_ja", "date:ymd_dow_ja"] },
-      { s: "psNum", toks: ["date:iso", "date:ymd_slash", "date:dmy4", "date:dmy2", "date:mdy4"] }
+      { s: "psYear", toks: fmtToks("year") },
+      { s: "psMonth", toks: fmtToks("month") },
+      { s: "psDay", toks: fmtToks("day") },
+      { s: "psWeekday", toks: fmtToks("weekday") },
+      { s: "psFullEn", l: "en", toks: ["date:dow_en", "date:dmon_y_en"] },
+      { s: "psFullJa", l: "ja", toks: ["date:ymd_ja", "date:md_dow_ja", "date:ymd_dow_ja"] },
+      { s: "psFullNum", toks: ["date:iso", "date:ymd_slash", "date:dmy4", "date:dmy2", "date:mdy4"] }
     ] },
-    { c: "pgTime", subs: ["start", "end", "dur", "tz", "times", "endtimes"].map(function (k) {
-      return { s: PILL_NAME[k], k: k };
-    }) }
+    { c: "pgTime", subs: [
+      { s: "psStart", toks: fmtToks("start") },
+      { s: "psEnd", toks: fmtToks("end") },
+      { s: "psDur", toks: fmtToks("dur") },
+      { s: "psTz", toks: fmtToks("tz") }
+    ] }
   ];
+  var palTab = 1;      // event whose pills are shown
+  var palZone = {};    // tab -> zone chosen for its pills ("" = the event's zone)
+  function palKey(base) {
+    var P = parseKey(base), p = PILL_BY[P.base], z = palZone[palTab] || "";
+    return P.base + (p.k !== "count" ? "@" + palTab : "") + (z && p.z ? "#" + z : "");
+  }
+  function selectPalTab(i, focus) {
+    palTab = i;
+    buildPalette();
+    renderEmail();
+    if (focus) { var b = $("palette").querySelector('[role="tab"][aria-selected="true"]'); if (b) b.focus(); }
+  }
   function buildPalette() {
-    var host = $("palette");
+    var host = $("palette"), nEv = cards().length;
+    if (palTab > nEv || palTab < 1) palTab = 1;
     host.textContent = "";
+
+    var tabs = document.createElement("div");
+    tabs.className = "evtabs";
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-orientation", "vertical");
+    for (var i = 1; i <= nEv; i++) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "evtab";
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-label", t("eventN", { n: i }));
+      b.title = t("eventN", { n: i });
+      b.setAttribute("aria-selected", i === palTab ? "true" : "false");
+      b.tabIndex = i === palTab ? 0 : -1;
+      b.textContent = String(i);
+      b.addEventListener("click", (function (k) { return function () { selectPalTab(k, true); }; })(i));
+      tabs.appendChild(b);
+    }
+    tabs.addEventListener("keydown", function (e) {
+      var to = -1;
+      if (e.key === "ArrowDown") to = palTab % nEv + 1;
+      else if (e.key === "ArrowUp") to = (palTab + nEv - 2) % nEv + 1;
+      else if (e.key === "Home") to = 1;
+      else if (e.key === "End") to = nEv;
+      if (to < 0) return;
+      e.preventDefault();
+      selectPalTab(to, true);
+    });
+    host.appendChild(tabs);
+
+    var pane = document.createElement("div");
+    pane.className = "palpane";
+    pane.setAttribute("role", "tabpanel");
+
+    var zl = document.createElement("label"), sel = document.createElement("select");
+    zl.className = "pzone";
+    zl.appendChild(document.createTextNode(t("pzLabel")));
+    sel.className = "setsel";
+    var cur = palZone[palTab] || "";
+    if (cur && settings.zones.indexOf(cur) < 0) cur = palZone[palTab] = "";
+    [""].concat(settings.zones).forEach(function (z) {
+      var o = document.createElement("option");
+      o.value = z;
+      o.textContent = z ? zoneLabel(z) : t("pzEvent");
+      sel.appendChild(o);
+    });
+    sel.value = cur;
+    sel.addEventListener("change", function () {
+      palZone[palTab] = sel.value;
+      buildPalette();
+      renderEmail();
+    });
+    zl.appendChild(sel);
+    pane.appendChild(zl);
+
     PAL.forEach(function (cat) {
       var box = document.createElement("div"), h = document.createElement("div");
       box.className = "pgroup";
@@ -2467,8 +2654,11 @@
       h.className = "pgc";
       h.textContent = t(cat.c);
       box.appendChild(h);
-      // The sub-category in the interface language comes first.
-      var subs = cat.subs.slice().sort(function (x, y) { return (y.l === lang ? 1 : 0) - (x.l === lang ? 1 : 0); });
+      // Sub-categories that depend on the output language: the one in the interface language comes first.
+      var subs = cat.subs.slice(), idx = [], ls = [];
+      subs.forEach(function (s, j) { if (s.l) { idx.push(j); ls.push(s); } });
+      ls.sort(function (x, y) { return (y.l === lang ? 1 : 0) - (x.l === lang ? 1 : 0); });
+      idx.forEach(function (j, m) { subs[j] = ls[m]; });
       subs.forEach(function (sub) {
         var row = document.createElement("div"), pills = document.createElement("div");
         row.className = "pgsub";
@@ -2479,13 +2669,15 @@
           row.appendChild(lab);
         }
         pills.className = "pgp";
-        var toks = sub.toks || PILL_FMTS.filter(function (p) { return p.k === sub.k; }).map(function (p) { return p.k + ":" + p.f; });
-        toks.forEach(function (key) { pills.appendChild(makePill(key, { pal: 1 })); });
+        sub.toks.forEach(function (key) {
+          pills.appendChild(makePill(palKey(key), { pal: 1 }));
+        });
         row.appendChild(pills);
         box.appendChild(row);
       });
-      host.appendChild(box);
+      pane.appendChild(box);
     });
+    host.appendChild(pane);
   }
   $("palette").addEventListener("click", function (e) {
     var pill = pillOf(e.target);
@@ -2551,7 +2743,7 @@
 
   Object.keys(TPL_FIELDS).forEach(function (id) {
     var ed = $(id), single = id === "tplSubject";
-    ed.setAttribute("data-first", id === "tplLine" ? "0" : "1");
+    ed.setAttribute("data-first", "1");
     if (single) ed.setAttribute("data-single", "1");
 
     ed.addEventListener("focus", function () { lastEd = ed; });
