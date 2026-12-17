@@ -154,17 +154,8 @@
   .toast[hidden] { display: none; }
   button:disabled { opacity: 0.5; cursor: not-allowed; }
   .headleft { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-  .filemode input { width: auto; margin: 0; }
   .evcard.excluded { border-style: dashed; }
-  .filemode { border: 0; padding: 0; margin: 18px 0 0; }
-  .filemode legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
-  .filemode label { display: flex; align-items: center; gap: 8px; font-weight: 500; margin: 4px 0; cursor: pointer; }
   .summary { color: var(--muted); margin: 10px 0 0; font-size: 0.92rem; overflow-wrap: anywhere; }
-  .filelist { margin-top: 16px; }
-  .filelist .fileready { font-weight: 600; margin-bottom: 4px; }
-  .fileitem { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
-  .fileinfo { min-width: 0; overflow-wrap: anywhere; }
-  .fileinfo .hint { display: block; }
   label { display: block; font-weight: 600; margin: 14px 0 4px; }
   .hint { font-weight: 400; color: var(--muted); font-size: 0.85rem; }
   input, textarea, select {
@@ -242,20 +233,16 @@
   }
   .sheet .card { background: transparent; }
   #panelEmail > .card { border: 0; padding: 0; margin: 0; background: transparent; }
-  .dlissue { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0; padding: 8px 12px;
-    border-radius: 8px; background: var(--error-bg); color: var(--error-text); }
-  .dlissue button { flex: 0 0 auto; color: inherit; font-weight: 600; text-decoration: underline; }
-  .dlevents { border: 0; padding: 0; margin: 0; }
-  .dlevents legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
-  .dlrow { display: flex; align-items: baseline; gap: 10px; margin: 6px 0; padding: 8px 12px; font-weight: 500; cursor: pointer;
-    border: 1px solid var(--border); border-radius: 8px; }
-  .dlrow input { width: auto; margin: 0; align-self: center; }
-  .dlnum { color: var(--muted); min-width: 1.5em; font-weight: 600; }
-  .dltitle { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-  .dltitle.empty { color: var(--muted); font-style: italic; font-weight: 400; }
-  .dlsub { color: var(--muted); font-size: 0.85rem; font-weight: 400; white-space: nowrap; }
-  .dlrow.off .dltitle { color: var(--muted); }
-  .dlrow.err .dlnum::after { content: "!"; margin-left: 4px; color: var(--danger); font-weight: 700; }
+  .dlblock { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0; padding: 10px 14px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
+  .dlhead { margin: 28px 0 -2px; font-weight: 600; font-size: 0.9rem; color: var(--muted); }
+  .dlblock .fileinfo { min-width: 0; overflow-wrap: anywhere; }
+  .dlblock .hint { display: block; margin: 0; }
+  .dlblock.err .hint { color: var(--error-text); }
+  .dlblock button { flex: 0 0 auto; }
+  .dlchecks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; }
+  .dlchecks label { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 500; cursor: pointer; }
+  .dlchecks input { width: auto; margin: 0; }
   .evlayout { display: flex; align-items: flex-start; margin-bottom: 16px; }
   .evtabs { display: flex; flex-direction: column; gap: 4px; flex: 0 0 auto; padding-top: 0; position: relative; z-index: 1; }
   .evpane { flex: 1 1 auto; min-width: 0; }
@@ -348,6 +335,7 @@
     white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; min-height: calc(1.75em + 20px);
   }
   .pe.r2 { min-height: calc(3.5em + 20px); }
+  .pe.r6 { min-height: calc(10.5em + 20px); }
   .pe.r3 { min-height: calc(5.25em + 20px); }
   .pe:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .pe.dragover { outline: 2px dashed var(--accent); outline-offset: 1px; }
@@ -428,18 +416,7 @@
   </section>
 
   <section id="panelDownload" role="tabpanel" aria-labelledby="tabDownload" hidden>
-    <fieldset class="dlevents">
-      <legend data-i18n="dlEventsLegend"></legend>
-      <div id="dlList"></div>
-    </fieldset>
-    <fieldset class="filemode">
-      <legend data-i18n="fileModeLegend"></legend>
-      <label><input type="radio" name="fileMode" value="combined"> <span data-i18n="modeCombined"></span></label>
-      <label><input type="radio" name="fileMode" value="separate"> <span data-i18n="modeSeparate"></span></label>
-    </fieldset>
-    <p class="summary" id="dlSummary" aria-live="polite"></p>
-    <div id="dlIssues" role="status"></div>
-    <div id="fileList" aria-live="polite"></div>
+    <div id="dlBlocks"></div>
   </section>
 
   <section id="panelEmail" role="tabpanel" aria-labelledby="tabEmail" hidden>
@@ -458,11 +435,8 @@
         <label id="lblTplSubject" data-i18n="tplSubject"></label>
         <div id="tplSubject" class="pe" contenteditable="true" role="textbox" aria-labelledby="lblTplSubject" spellcheck="false"></div>
 
-        <label id="lblTplIntro" data-i18n="tplIntro"></label>
-        <div id="tplIntro" class="pe r2" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lblTplIntro"></div>
-
-        <label id="lblTplClosing" data-i18n="tplClosing"></label>
-        <div id="tplClosing" class="pe r3" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lblTplClosing"></div>
+        <label id="lblTplMessage" data-i18n="tplMessage"></label>
+        <div id="tplMessage" class="pe r6" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lblTplMessage"></div>
 
         <p class="hint" style="margin-bottom:0" data-i18n="tplInsert"></p>
         <div id="palette" class="palette"></div>
@@ -547,14 +521,17 @@
     return lc === "ja" ? "{title}：{date:md_dow_ja} " + zoneToks("ja", "start", zones, ref)
                        : "{title} on {date:dow_en} at " + zoneToks("en", "start", zones, ref) + ".";
   }
+  // Default message: introduction with the event line, a blank line, the closing.
+  function defaultIntro(lc, zones, ref) { return DEFAULT_TPL[lc].introTpl + "\n" + defaultLine(lc, zones, ref); }
+  function defaultMessage(lc, zones, ref) { return defaultIntro(lc, zones, ref) + "\n\n" + DEFAULT_TPL[lc].closingTpl; }
   // Old composite tokens ({times:en}, {endtimes:ja}, {end_times}) become the equivalent elementary pills.
   function expandLegacy(text, zones, ref) {
     return text.replace(/\{(times|endtimes|end_times)(?::([A-Za-z0-9_]+))?\}/g, function (m, k, f) {
       return zoneToks(f === "ja" ? "ja" : "en", k === "times" ? "start" : "end", zones || settings.zones, ref || settings.refTz);
     });
   }
-  var TPL_KEYS = ["subjectTpl", "introTpl", "closingTpl"];
-  var TPL_MAX = { subjectTpl: 1000, introTpl: 2000, closingTpl: 2000 };
+  var TPL_KEYS = ["subjectTpl", "messageTpl"];
+  var TPL_MAX = { subjectTpl: 1000, messageTpl: 4000 };
   // Defaults of versions before 4 (English only, one fixed date format).
   var LEGACY_TPL = {
     subjectTpl: "{title} – {date}",
@@ -635,8 +612,6 @@
   var MON3_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var WD_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   var WD_JA = "日月火水木金土";
-  // Names used in the email text (English).
-  var EMAIL_NAMES = { "Asia/Tokyo": "Japan", "Asia/Taipei": "Taiwan", "Europe/Paris": "Paris" };
   var ZNAMES = {
     en: {
       "Asia/Tokyo": "Tokyo", "Asia/Taipei": "Taipei", "UTC": "UTC", "Europe/London": "London",
@@ -682,29 +657,25 @@
       fReminder: "Reminder", fAllDay: "All day",
       rAd0: "On the day (9:00)", rAd1: "1 day before (9:00)", rAd7: "1 week before (9:00)",
       rNone: "None", r15: "15 minutes before", r30: "30 minutes before", r60: "1 hour before", r1440: "1 day before",
-      dlEventsLegend: "Events to download", dlMissing: "Missing: {list}.", dlFix: "Fix",
-      fileModeLegend: "Files",
-      modeCombined: "One file with the selected events", modeSeparate: "One file per selected event",
-      sumNone: "No event selected.",
-      sumOne: "Selected events: {sel} of {total} → 1 file: {names}",
-      sumMany: "Selected events: {sel} of {total} → {n} files: {names}",
-      filesReady: "Ready to download:", btnDownload: "Download",
+      dlMissing: "Missing: {list}.", dlFix: "Fix",
+      btnDownload: "Download", dlCombHead: "All checked events in one file",
       btnModifyZones: "Add/Remove time zones",
       zonesDialogTitle: "Time zones shown under each event",
       phZone: "Add time zone (e.g. America/Chicago)",
       btnAddZone: "Add", btnRestoreZones: "Restore default list", remove: "Remove", btnClose: "Close",
       theme: "Theme", themeSystem: "Auto (system)", themeLight: "Light", themeDark: "Dark",
       tplHeading: "Template",
-      tplSubject: "Subject", tplIntro: "Introduction", tplClosing: "Closing",
+      tplSubject: "Subject", tplMessage: "Message",
       tplInsert: "Click a pill to insert it at the cursor, or drag it into a box. Drag a pill out of a box to remove it.",
       tplHelp: "Each tab holds the pills of one event: its number is shown on the pill, and the pill stays empty if that event is not selected. Pills marked “1st” use the first selected event. The text a pill produces keeps the language of its format, whatever the interface language.",
       pgEvent: "Event", pgDate: "Date", pgTime: "Time", psEn: "English", psJa: "Japanese", psNum: "Numeric",
       pTitle: "Title", pLocation: "Location", pCount: "Event count", pDate: "Date", pStart: "Start", pEnd: "End",
       pDur: "Duration", pTz: "Time zone", pYear: "Year", pMonth: "Month", pDay: "Day", pWeekday: "Weekday",
       pFirst: "1st", pFirstTip: "Uses the first selected event", pEventN: "Event {n}",
-      pzLabel: "Time zone of date, time and zone pills:", pzEvent: "The event's time zone",
+      pzPre: "Show pills in the ", pzMid: " time zone, in ", pzPost: "", pzEvent: "event's",
+      pzZoneAria: "Time zone of the pills", pzLangAria: "Language of the pills",
       psYear: "Year", psMonth: "Month", psDay: "Day", psWeekday: "Weekday",
-      psFullEn: "Full date, English", psFullJa: "Full date, Japanese", psFullNum: "Full date, numeric",
+      psFullEn: "Full date", psFullJa: "Full date", psFullNum: "Full date, numeric",
       psStart: "Start", psEnd: "End", psDur: "Duration", psTz: "Time zone",
       tplReset: "Reset template",
       genSubject: "Subject", genBody: "Message",
@@ -749,29 +720,25 @@
       fReminder: "リマインダー", fAllDay: "終日",
       rAd0: "当日(9:00)", rAd1: "1日前(9:00)", rAd7: "1週間前(9:00)",
       rNone: "なし", r15: "15分前", r30: "30分前", r60: "1時間前", r1440: "1日前",
-      dlEventsLegend: "ダウンロードするイベント", dlMissing: "未入力: {list}。", dlFix: "修正する",
-      fileModeLegend: "ファイル",
-      modeCombined: "選択したイベントを1つのファイルにまとめる", modeSeparate: "選択したイベントごとに1ファイル",
-      sumNone: "イベントが選択されていません。",
-      sumOne: "選択中のイベント: {sel} / {total} → ファイル1個: {names}",
-      sumMany: "選択中のイベント: {sel} / {total} → ファイル{n}個: {names}",
-      filesReady: "ダウンロードの準備ができました:", btnDownload: "ダウンロード",
+      dlMissing: "未入力: {list}。", dlFix: "修正する",
+      btnDownload: "ダウンロード", dlCombHead: "チェックしたイベントを1つのファイルに",
       btnModifyZones: "タイムゾーンを追加/削除",
       zonesDialogTitle: "各イベントの下に表示するタイムゾーン",
       phZone: "タイムゾーンを追加(例: America/Chicago)",
       btnAddZone: "追加", btnRestoreZones: "初期リストに戻す", remove: "削除", btnClose: "閉じる",
       theme: "テーマ", themeSystem: "自動(システム)", themeLight: "ライト", themeDark: "ダーク",
       tplHeading: "テンプレート",
-      tplSubject: "件名", tplIntro: "冒頭", tplClosing: "結び",
+      tplSubject: "件名", tplMessage: "本文",
       tplInsert: "タグをクリックするとカーソル位置に挿入されます。ドラッグして枠の中に入れることもできます。枠の外へドラッグすると削除されます。",
       tplHelp: "各タブには、そのイベントのタグが入っています。タグにはイベントの番号が表示され、そのイベントが選択されていないと空になります。「1件目」と表示されたタグは、選択された最初のイベントの値を使います。タグが出力する文章の言語は、画面の言語に関わらずタグの形式で決まります。",
       pgEvent: "イベント", pgDate: "日付", pgTime: "時刻", psEn: "英語", psJa: "日本語", psNum: "数字",
       pTitle: "タイトル", pLocation: "場所", pCount: "イベント数", pDate: "日付", pStart: "開始", pEnd: "終了",
       pDur: "所要時間", pTz: "タイムゾーン", pYear: "年", pMonth: "月", pDay: "日", pWeekday: "曜日",
       pFirst: "1件目", pFirstTip: "最初に選択されたイベントの値を使用", pEventN: "イベント {n}",
-      pzLabel: "日付・時刻・タイムゾーンのピルのタイムゾーン:", pzEvent: "イベントのタイムゾーン",
+      pzPre: "表示するピル: ", pzMid: "のタイムゾーン、", pzPost: "の表記", pzEvent: "イベント",
+      pzZoneAria: "ピルのタイムゾーン", pzLangAria: "ピルの言語",
       psYear: "年", psMonth: "月", psDay: "日", psWeekday: "曜日",
-      psFullEn: "日付全体(英語)", psFullJa: "日付全体(日本語)", psFullNum: "日付全体(数字)",
+      psFullEn: "日付全体", psFullJa: "日付全体", psFullNum: "日付全体(数字)",
       psStart: "開始", psEnd: "終了", psDur: "所要時間", psTz: "タイムゾーン",
       tplReset: "テンプレートを初期化",
       genSubject: "件名", genBody: "本文",
@@ -872,15 +839,15 @@
   /* ---------- settings (localStorage) ---------- */
 
   function loadSettings() {
-    var s = { v: SETTINGS_VERSION, lang: null, theme: "system", fileMode: "combined", refTz: DEFAULT_REF, zones: DEFAULT_ZONES.slice(),
-              subjectTpl: null, introTpl: null, closingTpl: null };
+    var s = { v: SETTINGS_VERSION, lang: null, theme: "system", refTz: DEFAULT_REF, zones: DEFAULT_ZONES.slice(),
+              subjectTpl: null, messageTpl: null };
+    var legacyParts = { introTpl: null, closingTpl: null };
     try {
       var raw = localStorage.getItem(STORE_KEY);
       if (raw) {
         var o = JSON.parse(raw);
         if (o.lang === "en" || o.lang === "ja") s.lang = o.lang;
         if (typeof o.theme === "string" && isThemeId(o.theme)) s.theme = o.theme;
-        if (o.fileMode === "separate" || o.fileMode === "combined") s.fileMode = o.fileMode;
         // Saved template texts: old tokens ({date}, {times}, {end_times}) become pills with a format. A text equal to an
         // old English default counts as never edited (null) and follows the UI language. The old single body template
         // (bodyTpl) is discarded.
@@ -889,6 +856,13 @@
           var v = o[k].slice(0, TPL_MAX[k]);
           s[k] = v === LEGACY_TPL[k] ? null : migrateTpl(v);
         });
+        // Versions with separate Introduction and Closing boxes: the message is the introduction, a blank line, the closing.
+        if (typeof o.messageTpl !== "string") {
+          ["introTpl", "closingTpl"].forEach(function (k) {
+            var v = typeof o[k] === "string" ? o[k].slice(0, 2000) : null;
+            legacyParts[k] = v === null || v === LEGACY_TPL[k] ? null : migrateTpl(v);
+          });
+        }
         var r = canonTz(o.refTz);
         if (r) s.refTz = r;
         // Zone lists saved by versions older than 2 are discarded in favor of the current defaults.
@@ -907,6 +881,11 @@
       }
     } catch (e) {}
     if (!s.lang) s.lang = /^ja\b/i.test(navigator.language || "") ? "ja" : "en";
+    if (s.messageTpl === null && (legacyParts.introTpl !== null || legacyParts.closingTpl !== null)) {
+      s.messageTpl = expandLegacy(
+        (legacyParts.introTpl !== null ? legacyParts.introTpl : defaultIntro(s.lang, s.zones, s.refTz)) + "\n\n" +
+        (legacyParts.closingTpl !== null ? legacyParts.closingTpl : DEFAULT_TPL[s.lang].closingTpl), s.zones, s.refTz).slice(0, TPL_MAX.messageTpl);
+    }
     return s;
   }
   function saveSettings() {
@@ -1165,7 +1144,6 @@
       b.classList.toggle("excluded", !q(card, ".f-sel").checked); // not included in the download
       b.classList.toggle("err", !!(card._msg && card._msg.kind === "error"));
     });
-    renderDlList();
   }
   function renderEvTabs() {
     var box = $("evTabs");
@@ -1539,12 +1517,9 @@
 
   /* ---------- files to download ---------- */
 
-  var generated = null; // {sig, files:[{name, content, titles}]} built for the Download tab
   function selectedCards() {
     return cards().filter(function (c) { return q(c, ".f-sel").checked; });
   }
-  // Signature of everything that goes into the files; a changed signature invalidates the file list.
-  function genSig() { return JSON.stringify([settings.fileMode, cards().map(readCard)]); }
   // "name.ics", "name.ics" -> "name.ics", "name_2.ics"
   function uniqueNames(names) {
     var seen = {};
@@ -1553,44 +1528,6 @@
       while (seen[cand.toLowerCase()]) { i++; cand = base + "_" + i + ".ics"; }
       seen[cand.toLowerCase()] = 1;
       return cand;
-    });
-  }
-  // File names planned for the selected events, from the current field values.
-  function plannedNames(sel) {
-    if (!sel.length) return [];
-    function parts(card) {
-      var d = normDate(q(card, ".f-date").value) || q(card, ".f-date").value.trim();
-      return { title: q(card, ".f-title").value, date: parseDate(d) ? d : "" };
-    }
-    if (settings.fileMode === "separate") {
-      return uniqueNames(sel.map(function (c) { var p = parts(c); return fileName(p.title, p.date, 0); }));
-    }
-    var p = parts(sel[0]);
-    return [fileName(p.title, p.date, sel.length - 1)];
-  }
-
-  function renderFileList() {
-    var box = $("fileList");
-    box.innerHTML = "";
-    box.className = generated ? "card filelist" : "";
-    if (!generated) return;
-    var head = document.createElement("div");
-    head.className = "fileready";
-    head.textContent = t("filesReady");
-    box.appendChild(head);
-    generated.files.forEach(function (f) {
-      var row = document.createElement("div"), info = document.createElement("div");
-      var name = document.createElement("strong"), titles = document.createElement("span"), btn = document.createElement("button");
-      row.className = "fileitem"; info.className = "fileinfo";
-      name.textContent = f.name;
-      titles.className = "hint";
-      titles.textContent = f.titles.join(", ");
-      info.appendChild(name); info.appendChild(titles);
-      btn.type = "button"; btn.className = "secondary small";
-      btn.textContent = t("btnDownload");
-      btn.addEventListener("click", function () { download(f.name, f.content); });
-      row.appendChild(info); row.appendChild(btn);
-      box.appendChild(row);
     });
   }
 
@@ -1613,97 +1550,112 @@
     })[0] || ".f-title";
     q(card, f).focus();
   }
-  // Notices on the Download tab for the selected events that cannot be generated yet.
-  function renderDlIssues() {
-    var all = cards(), box = $("dlIssues"), found = [];
-    selectedCards().forEach(function (card) {
-      var msg = cardIssue(card);
-      if (msg) found.push({ card: card, text: (all.length > 1 ? t("eventN", { n: all.indexOf(card) + 1 }) + " – " : "") + msg });
-    });
-    var sig = found.map(function (f) { return all.indexOf(f.card) + f.text; }).join("\n") + "|" + lang;
-    if (box._sig !== sig) {
-      box._sig = sig;
-      box.innerHTML = "";
-      found.forEach(function (f) {
-        var row = document.createElement("div");
-        row.className = "dlissue";
-        var span = document.createElement("span");
-        span.textContent = f.text;
-        var b = document.createElement("button");
-        b.type = "button";
-        b.className = "linkbtn";
-        b.textContent = t("dlFix");
-        b.addEventListener("click", function () { goToEvent(f.card); });
-        row.appendChild(span); row.appendChild(b);
-        box.appendChild(row);
-      });
-    }
-    return found.length;
+  // The Download tab: one block per event with its own Download button, and (with several events) a block for a
+  // combined file with a checkbox per event. The checkboxes are the events' stored selection (also used by Email text).
+  var dlRows = [], dlSig = "";
+  function eventEvs(card) { // [] unless the event is valid; validates (and normalizes the fields) as it goes
+    var evs = [], err = validateCard(card, evs);
+    card._msg = err ? { key: err, kind: "error" } : infoFor(card);
+    renderCardMsg(card);
+    return err ? null : evs[0];
   }
-
-  // Events to download: one checkbox row per event (the checkbox of the event is the stored state).
-  function renderDlList() {
-    var box = $("dlList"), all = cards();
-    var same = box.children.length === all.length && all.every(function (c, i) { return box.children[i]._card === c; });
-    if (!same) {
-      box.innerHTML = "";
-      all.forEach(function (card) {
-        var row = document.createElement("label");
-        row.className = "dlrow";
-        row._card = card;
-        var cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.addEventListener("change", function () {
-          var st = q(card, ".f-sel");
-          st.checked = cb.checked;
-          st.dispatchEvent(new Event("change", { bubbles: true }));
-        });
-        var num = document.createElement("span"), ttl = document.createElement("span"), sub = document.createElement("span");
-        num.className = "dlnum"; ttl.className = "dltitle"; sub.className = "dlsub";
-        row.appendChild(cb); row.appendChild(num); row.appendChild(ttl); row.appendChild(sub);
-        box.appendChild(row);
-      });
+  function combinedEvs(rows) { // events of the checked rows, or null if one of them is invalid
+    var evs = [];
+    for (var i = 0; i < rows.length; i++) {
+      if (!q(rows[i].card, ".f-sel").checked) continue;
+      var ev = eventEvs(rows[i].card);
+      if (!ev) return null;
+      evs.push(ev);
     }
-    all.forEach(function (card, i) {
-      var row = box.children[i], title = q(card, ".f-title").value.trim();
-      var d = normDate(q(card, ".f-date").value) || q(card, ".f-date").value.trim();
-      var st = normTime(q(card, ".f-start").value) || q(card, ".f-start").value.trim();
-      var on = q(card, ".f-sel").checked;
-      row.querySelector("input").checked = on;
-      row.querySelector(".dlnum").textContent = String(i + 1);
-      var ttl = row.querySelector(".dltitle");
-      ttl.textContent = title || t("eventN", { n: i + 1 });
-      ttl.classList.toggle("empty", !title);
-      var ad = q(card, ".f-allday").checked;
-      row.querySelector(".dlsub").textContent = parseDate(d) ? d + (ad ? " " + t("fAllDay") : parseTime(st) ? " " + st : "") : "";
-      row.classList.toggle("off", !on);
-      row.classList.toggle("err", on && !!cardIssue(card));
-    });
+    return evs;
   }
-
-  // Summary line, Generate button label, file layout choice, excluded-event styling and file list.
   function renderGenUi() {
     var all = cards();
     if (all.length === 1) q(all[0], ".f-sel").checked = true; // a single event is always included
-    var sel = selectedCards(), names = plannedNames(sel), single = all.length === 1;
-    // With one event the Download tab is just the Generate button.
-    document.querySelector(".dlevents").hidden = single;
-    document.querySelector(".filemode").hidden = single;
-    $("dlSummary").hidden = single;
     all.forEach(function (c) { c.classList.toggle("excluded", !q(c, ".f-sel").checked); });
-    Array.prototype.forEach.call(document.querySelectorAll('input[name="fileMode"]'), function (r) {
-      r.checked = r.value === settings.fileMode;
+    if (panelEl("download").hidden) return;
+    var box = $("dlBlocks"), multi = all.length > 1;
+    var names = uniqueNames(all.map(function (card) {
+      var d = normDate(q(card, ".f-date").value) || q(card, ".f-date").value.trim();
+      return fileName(q(card, ".f-title").value, parseDate(d) ? d : "", 0);
+    }));
+    dlRows = all.map(function (card, i) {
+      var d = normDate(q(card, ".f-date").value) || q(card, ".f-date").value.trim();
+      var st = normTime(q(card, ".f-start").value) || q(card, ".f-start").value.trim();
+      var title = q(card, ".f-title").value.trim();
+      eventEvs(card);
+      return {
+        card: card, name: names[i], issue: cardIssue(card),
+        label: (i + 1) + " " + (title || t("eventN", { n: i + 1 })),
+        sub: parseDate(d) ? d + (q(card, ".f-allday").checked ? " " + t("fAllDay") : parseTime(st) ? " " + st : "") : ""
+      };
     });
-    // The files are built automatically while the Download tab is open and every selected event is valid.
-    if (generated && generated.sig !== genSig()) generated = null; // data changed after generating
-    if (!generated && sel.length && !panelEl("download").hidden) generated = buildGenerated(sel);
-    var blocked = renderDlIssues(); // required fields missing or wrong: say so here
-    if (blocked) generated = null;
-    var shown = names.length > 3 ? names.slice(0, 3).join(", ") + ", …" : names.join(", ");
-    $("dlSummary").textContent = !sel.length ? t("sumNone")
-      : t(names.length === 1 ? "sumOne" : "sumMany", { sel: sel.length, total: all.length, n: names.length, names: shown });
-    renderDlList();
-    renderFileList();
+    var sig = JSON.stringify([lang, multi, dlRows.map(function (r) { return [r.name, r.issue, r.label, r.sub]; })]);
+    if (sig !== dlSig) {
+      dlSig = sig;
+      box.innerHTML = "";
+      dlRows.forEach(function (r) {
+        var blk = document.createElement("div"), info = document.createElement("div"), nm = document.createElement("strong");
+        var sub = document.createElement("span"), btn = document.createElement("button");
+        blk.className = "dlblock" + (r.issue ? " err" : "");
+        info.className = "fileinfo";
+        nm.textContent = r.name;
+        sub.className = "hint";
+        if (r.issue) {
+          sub.textContent = (multi ? t("eventN", { n: dlRows.indexOf(r) + 1 }) + " – " : "") + r.issue + " ";
+          var fix = document.createElement("button");
+          fix.type = "button"; fix.className = "linkbtn"; fix.textContent = t("dlFix");
+          fix.addEventListener("click", function () { goToEvent(r.card); });
+          sub.appendChild(fix);
+        } else sub.textContent = r.sub;
+        info.appendChild(nm); info.appendChild(sub);
+        btn.type = "button"; btn.className = "secondary small"; btn.textContent = t("btnDownload");
+        btn.disabled = !!r.issue;
+        btn.addEventListener("click", function () {
+          var ev = eventEvs(r.card);
+          if (ev) download(r.name, buildIcs([ev]));
+        });
+        blk.appendChild(info); blk.appendChild(btn);
+        box.appendChild(blk);
+      });
+      if (multi) {
+        var dh = document.createElement("div");
+        dh.className = "dlhead";
+        dh.textContent = t("dlCombHead");
+        box.appendChild(dh);
+        var cb = document.createElement("div"), ci = document.createElement("div"), cn = document.createElement("strong");
+        var checks = document.createElement("div"), cbtn = document.createElement("button");
+        cb.className = "dlblock"; cb.id = "dlCombined";
+        ci.className = "fileinfo"; cn.id = "dlCombName";
+        checks.className = "dlchecks";
+        dlRows.forEach(function (r) {
+          var lab = document.createElement("label"), inp = document.createElement("input");
+          inp.type = "checkbox";
+          inp.addEventListener("change", function () {
+            var st = q(r.card, ".f-sel");
+            st.checked = inp.checked;
+            st.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+          lab.appendChild(inp); lab.appendChild(document.createTextNode(r.label));
+          checks.appendChild(lab);
+        });
+        ci.appendChild(cn); ci.appendChild(checks);
+        cbtn.type = "button"; cbtn.id = "dlCombBtn"; cbtn.className = "secondary small"; cbtn.textContent = t("btnDownload");
+        cbtn.addEventListener("click", function () {
+          var evs = combinedEvs(dlRows);
+          if (evs && evs.length > 1) download(fileName(evs[0].title, evs[0].dateStr, evs.length - 1), buildIcs(evs));
+        });
+        cb.appendChild(ci); cb.appendChild(cbtn);
+        box.appendChild(cb);
+      }
+    }
+    if (!multi) return;
+    // Light update: checkbox states, the name of the combined file and its button.
+    var checked = dlRows.filter(function (r) { return q(r.card, ".f-sel").checked; });
+    Array.prototype.forEach.call(box.querySelectorAll(".dlchecks input"), function (inp, i) { inp.checked = q(dlRows[i].card, ".f-sel").checked; });
+    var first = checked.length ? eventEvs(checked[0].card) : null;
+    $("dlCombName").textContent = first ? fileName(first.title, first.dateStr, checked.length - 1) : "combined.ics";
+    $("dlCombBtn").disabled = checked.length < 2 || checked.some(function (r) { return !!r.issue; });
   }
 
   /* ---------- .ics import ---------- */
@@ -2015,7 +1967,7 @@
 
   // A template is text with tokens: {title}, {location}, {count} and {key:format} for the others (PILL_FMTS).
   // The editors show every valid token as a pill. Invalid tokens stay plain text.
-  var TPL_FIELDS = { tplSubject: "subjectTpl", tplIntro: "introTpl", tplClosing: "closingTpl" };
+  var TPL_FIELDS = { tplSubject: "subjectTpl", tplMessage: "messageTpl" };
   function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
   // A pill key is "key:format" plus optional "@event" and "#zone". parseKey splits it.
@@ -2050,7 +2002,7 @@
   function tplOf(k) {
     var v = settings[k];
     if (v !== null && v !== undefined) return v;
-    return k === "introTpl" ? DEFAULT_TPL[lang].introTpl + "\n" + defaultLine(lang, settings.zones, settings.refTz) : DEFAULT_TPL[lang][k];
+    return k === "messageTpl" ? defaultMessage(lang, settings.zones, settings.refTz) : DEFAULT_TPL[lang][k];
   }
 
   // Date and time parts of an instant in a zone.
@@ -2122,10 +2074,51 @@
   var TZ_SHOWN = { "Asia/Calcutta": "Asia/Kolkata", "Asia/Katmandu": "Asia/Kathmandu", "Asia/Rangoon": "Asia/Yangon",
                    "Asia/Saigon": "Asia/Ho_Chi_Minh", "Europe/Kiev": "Europe/Kyiv" };
   function cityOf(tz) { return tz.split("/").pop().replace(/_/g, " "); }
-  function emailName(tz) { return EMAIL_NAMES[tz] || ZNAMES.en[tz] || cityOf(tz); }
+  // Country names for the Email text tab (pills, zone badges, zone list). Zone -> ISO country code for common zones;
+  // other zones fall back to the city name. Countries with several zones also show the city: "United States (New York)".
+  var TZ_REGION = {};
+  var TZ_BY_CODE = {
+    JP: "Asia/Tokyo", KR: "Asia/Seoul", CN: "Asia/Shanghai Asia/Urumqi", HK: "Asia/Hong_Kong", TW: "Asia/Taipei", SG: "Asia/Singapore",
+    IN: "Asia/Kolkata Asia/Calcutta", AE: "Asia/Dubai", TH: "Asia/Bangkok", PH: "Asia/Manila", PK: "Asia/Karachi", BD: "Asia/Dhaka",
+    NP: "Asia/Kathmandu Asia/Katmandu", LK: "Asia/Colombo", MY: "Asia/Kuala_Lumpur", VN: "Asia/Ho_Chi_Minh Asia/Saigon", IR: "Asia/Tehran",
+    SA: "Asia/Riyadh", IQ: "Asia/Baghdad", IL: "Asia/Jerusalem Asia/Tel_Aviv", UZ: "Asia/Tashkent", KZ: "Asia/Almaty", MM: "Asia/Yangon Asia/Rangoon",
+    MO: "Asia/Macau", MN: "Asia/Ulaanbaatar", AF: "Asia/Kabul", QA: "Asia/Qatar", KW: "Asia/Kuwait",
+    ID: "Asia/Jakarta Asia/Makassar Asia/Jayapura",
+    GB: "Europe/London", FR: "Europe/Paris", DE: "Europe/Berlin", ES: "Europe/Madrid", IT: "Europe/Rome", NL: "Europe/Amsterdam",
+    BE: "Europe/Brussels", AT: "Europe/Vienna", CH: "Europe/Zurich", SE: "Europe/Stockholm", NO: "Europe/Oslo", DK: "Europe/Copenhagen",
+    FI: "Europe/Helsinki", IE: "Europe/Dublin", PT: "Europe/Lisbon", GR: "Europe/Athens", PL: "Europe/Warsaw", CZ: "Europe/Prague",
+    HU: "Europe/Budapest", RO: "Europe/Bucharest", UA: "Europe/Kyiv Europe/Kiev", RU: "Europe/Moscow Asia/Vladivostok Asia/Yekaterinburg Asia/Novosibirsk",
+    TR: "Europe/Istanbul", LU: "Europe/Luxembourg", HR: "Europe/Zagreb", RS: "Europe/Belgrade", BG: "Europe/Sofia", IS: "Atlantic/Reykjavik",
+    US: "America/New_York America/Chicago America/Denver America/Los_Angeles America/Anchorage America/Phoenix Pacific/Honolulu America/Detroit",
+    CA: "America/Toronto America/Vancouver America/Edmonton America/Winnipeg America/Halifax America/St_Johns",
+    MX: "America/Mexico_City America/Tijuana America/Cancun", BR: "America/Sao_Paulo America/Manaus America/Fortaleza",
+    AR: "America/Argentina/Buenos_Aires America/Buenos_Aires", CO: "America/Bogota", PE: "America/Lima", CL: "America/Santiago",
+    VE: "America/Caracas", CU: "America/Havana", PA: "America/Panama",
+    EG: "Africa/Cairo", ZA: "Africa/Johannesburg", NG: "Africa/Lagos", KE: "Africa/Nairobi", MA: "Africa/Casablanca", DZ: "Africa/Algiers",
+    GH: "Africa/Accra", ET: "Africa/Addis_Ababa",
+    AU: "Australia/Sydney Australia/Melbourne Australia/Brisbane Australia/Perth Australia/Adelaide Australia/Darwin Australia/Hobart",
+    NZ: "Pacific/Auckland", FJ: "Pacific/Fiji", GU: "Pacific/Guam"
+  };
+  Object.keys(TZ_BY_CODE).forEach(function (c) { TZ_BY_CODE[c].split(" ").forEach(function (z) { TZ_REGION[z] = c; }); });
+  var TZ_MULTI = { US: 1, CA: 1, RU: 1, BR: 1, AU: 1, MX: 1, ID: 1 };
+  var regionNames = {};
+  function countryName(code, lc) {
+    try {
+      var dn = regionNames[lc] || (regionNames[lc] = new Intl.DisplayNames(lc === "ja" ? "ja" : "en", { type: "region" }));
+      return dn.of(code) || code;
+    } catch (e) { return code; }
+  }
+  // Name of a zone in the Email text tab (lc: "en" or "ja").
+  function zoneName(tz, lc) {
+    var city = (lc === "ja" ? ZNAMES.ja[tz] : ZNAMES.en[tz]) || cityOf(tz);
+    if (tz === "UTC") return "UTC";
+    var code = TZ_REGION[tz];
+    if (!code) return city;
+    return countryName(code, lc) + (TZ_MULTI[code] ? (lc === "ja" ? "(" : " (") + city + ")" : "");
+  }
   function tzText(f, tz, instant) {
-    if (f === "name_en") return emailName(tz);
-    if (f === "name_ja") return ZNAMES.ja[tz] || cityOf(tz);
+    if (f === "name_en") return zoneName(tz, "en");
+    if (f === "name_ja") return zoneName(tz, "ja");
     if (f === "id") return TZ_SHOWN[tz] || tz;
     var off = Math.round(tzOffsetMs(instant.getTime(), tz) / 60000); // utc
     if (!off) return "UTC";
@@ -2209,7 +2202,7 @@
     function resolver(cur) { return function (num) { return num ? byNum[num] || null : cur; }; }
     function fill(k) { return fillTpl(tplOf(k), resolver(def)); }
     outS.value = fill("subjectTpl").replace(/\s*\n\s*/g, " ");
-    outB.value = [fill("introTpl").trim(), fill("closingTpl").trim()].filter(Boolean).join("\n\n");
+    outB.value = fill("messageTpl").trim();
   }
   // The palette follows the language, the number of events and the zone lists; a template that was never edited
   // follows the shared zone list.
@@ -2236,7 +2229,7 @@
     return null;
   }
 
-  function zoneShort(z) { return ZNAMES[lang][z] || cityOf(z); }
+  function zoneShort(z) { return zoneName(z, lang); }
   function makePill(key, o) {
     var P = parseKey(key), p = PILL_BY[P.base], s = document.createElement("span");
     s.className = "pill" + (o.pal ? " pal" : "");
@@ -2421,7 +2414,7 @@
   }
   // Palette: insert a pill at the last caret position (or at the end of the line template).
   function insertPillFromPalette(key) {
-    var ed = lastEd || $("tplIntro"), r;
+    var ed = lastEd || $("tplMessage"), r;
     if (lastEd && lastRange && ed.contains(lastRange.startContainer) && ed.contains(lastRange.endContainer)) r = lastRange.cloneRange();
     else r = endRange(ed);
     setCaret(ed, insertNodes(ed, r, buildNodes(tokStr(key), ed.getAttribute("data-first") === "1")));
@@ -2495,6 +2488,15 @@
     ] }
   ];
   var palTab = 1;      // event whose pills are shown
+  var palLang = null;  // language of the pills shown (null: the interface language)
+  function palLangNow() { return palLang || lang; }
+  // Pills whose text is in one language; the others (numbers, 24 h times, IDs, UTC offsets) fit both.
+  var PILL_LANG = {
+    "date:dow_en": "en", "date:dmon_y_en": "en", "month:en": "en", "month:en3": "en", "weekday:en": "en", "weekday:en3": "en",
+    "start:12h": "en", "start:ampm_en": "en", "end:12h": "en", "end:ampm_en": "en", "dur:hm_en": "en", "dur:min_en": "en", "tz:name_en": "en",
+    "date:ymd_ja": "ja", "date:md_dow_ja": "ja", "date:ymd_dow_ja": "ja", "weekday:ja": "ja", "start:12h_ja": "ja", "start:ampm_ja": "ja",
+    "end:12h_ja": "ja", "end:ampm_ja": "ja", "dur:hm_ja": "ja", "dur:min_ja": "ja", "tz:name_ja": "ja"
+  };
   var palZone = {};    // tab -> zone chosen for its pills ("" = the event's zone)
   function palKey(base) {
     var P = parseKey(base), p = PILL_BY[P.base], z = palZone[palTab] || "";
@@ -2544,16 +2546,18 @@
     pane.className = "palpane";
     pane.setAttribute("role", "tabpanel");
 
-    var zl = document.createElement("label"), sel = document.createElement("select");
+    var zl = document.createElement("div"), sel = document.createElement("select"), lsel = document.createElement("select");
     zl.className = "pzone";
-    zl.appendChild(document.createTextNode(t("pzLabel")));
     sel.className = "setsel";
+    sel.setAttribute("aria-label", t("pzZoneAria"));
+    lsel.className = "setsel";
+    lsel.setAttribute("aria-label", t("pzLangAria"));
     var cur = palZone[palTab] || "";
     if (cur && settings.zones.indexOf(cur) < 0) cur = palZone[palTab] = "";
     [""].concat(settings.zones).forEach(function (z) {
       var o = document.createElement("option");
       o.value = z;
-      o.textContent = z ? zoneLabel(z) : t("pzEvent");
+      o.textContent = z ? zoneName(z, lang) : t("pzEvent");
       sel.appendChild(o);
     });
     sel.value = cur;
@@ -2562,7 +2566,22 @@
       buildPalette();
       renderEmail();
     });
+    [["en", "English"], ["ja", "日本語"]].forEach(function (l) {
+      var o = document.createElement("option");
+      o.value = l[0]; o.textContent = l[1];
+      lsel.appendChild(o);
+    });
+    lsel.value = palLangNow();
+    lsel.addEventListener("change", function () {
+      palLang = lsel.value;
+      buildPalette();
+      renderEmail();
+    });
+    zl.appendChild(document.createTextNode(t("pzPre")));
     zl.appendChild(sel);
+    zl.appendChild(document.createTextNode(t("pzMid")));
+    zl.appendChild(lsel);
+    if (t("pzPost")) zl.appendChild(document.createTextNode(t("pzPost")));
     pane.appendChild(zl);
 
     PAL.forEach(function (cat) {
@@ -2589,8 +2608,11 @@
         }
         pills.className = "pgp";
         sub.toks.forEach(function (key) {
+          var lc = PILL_LANG[parseKey(key).base];
+          if (lc && lc !== palLangNow()) return; // only pills of the chosen language
           pills.appendChild(makePill(palKey(key), { pal: 1 }));
         });
+        if (!pills.firstChild) return;
         row.appendChild(pills);
         box.appendChild(row);
       });
@@ -3102,41 +3124,7 @@
     if (e.key === "Enter" && !e.isComposing && e.target.tagName === "INPUT") e.preventDefault();
   });
 
-  // Builds the files for the selected events: {sig, files}, or null if one of them is invalid (the event then
-  // shows its error and the Download tab lists it). Nothing is downloaded until a Download button is used.
   $("form").addEventListener("submit", function (e) { e.preventDefault(); });
-  function buildGenerated(sel) {
-    var evs = [], bad = false;
-    cards().forEach(function (card) {
-      if (sel.indexOf(card) < 0) return;
-      var err = validateCard(card, evs);
-      if (err) bad = true;
-      card._msg = err ? { key: err, kind: "error" } : infoFor(card);
-      renderCardMsg(card);
-    });
-    if (bad) return null;
-    var files = [];
-    if (settings.fileMode === "separate") {
-      var names = uniqueNames(evs.map(function (ev) { return fileName(ev.title, ev.dateStr, 0); }));
-      evs.forEach(function (ev, i) { files.push({ name: names[i], content: buildIcs([ev]), titles: [ev.title] }); });
-    } else {
-      files.push({
-        name: fileName(evs[0].title, evs[0].dateStr, evs.length - 1), content: buildIcs(evs),
-        titles: evs.map(function (ev) { return ev.title; })
-      });
-    }
-    return { sig: genSig(), files: files };
-  }
-
-  // File layout and selection controls
-  Array.prototype.forEach.call(document.querySelectorAll('input[name="fileMode"]'), function (r) {
-    r.addEventListener("change", function () {
-      if (!r.checked) return;
-      settings.fileMode = r.value;
-      saveSettings();
-      renderOutput();
-    });
-  });
 
   // Clear: removes all events and leaves one empty event.
   // Saved settings (zone list, templates, language, theme) are kept.
